@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next'
 import './globals.css'
 
@@ -7,6 +8,12 @@ export const metadata: Metadata = {
   generator: 'Next.js',
   authors: [{ name: 'Sameer Baiju' }],
   keywords: ['Sameer Baiju', 'Portfolio', 'Full-stack Developer', 'React', 'Django', 'Machine Learning', 'Web Development'],
+
+  // Google Search Console verification
+  verification: {
+    google: 'KmEqmYbObMO0fSZE4tTyzmFPArY1R7TdVBA2nADz9rE',
+  },
+
   openGraph: {
     title: 'Sameer Baiju | Portfolio',
     description: 'Portfolio website for Sameer Baiju, full-stack developer and machine learning enthusiast.',
@@ -31,7 +38,6 @@ export const metadata: Metadata = {
     creator: '@sameerbaiju',
   },
 }
-
 
 export default function RootLayout({
   children,
