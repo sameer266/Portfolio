@@ -1,27 +1,13 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { useEffect, useState } from "react"
 
 export default function SplashScreen() {
-  const [showSplash, setShowSplash] = useState(true)
-  const [fadeOut, setFadeOut] = useState(false)
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setFadeOut(true)
-      setTimeout(() => setShowSplash(false), 1200)
-    }, 3000)
-    return () => clearTimeout(timer)
-  }, [])
-
-  if (!showSplash) return null
-
   return (
     <motion.div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black overflow-hidden"
-      animate={{ opacity: fadeOut ? 0 : 1 }}
-      transition={{ duration: 1.2, ease: [0.43, 0.13, 0.23, 0.96] }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3, ease: "easeOut" }}
     >
       {/* Animated grain texture overlay */}
       <div className="absolute inset-0 opacity-[0.03] mix-blend-overlay pointer-events-none">
@@ -39,8 +25,8 @@ export default function SplashScreen() {
       <motion.div
         className="absolute inset-0"
         initial={{ opacity: 0 }}
-        animate={{ opacity: fadeOut ? 0 : [0, 0.4, 0.6, 0.3, 0] }}
-        transition={{ duration: 3.5, times: [0, 0.2, 0.5, 0.8, 1], ease: "easeInOut" }}
+        animate={{ opacity: [0, 0.4, 0.6, 0.3, 0] }}
+        transition={{ duration: 1.4, times: [0, 0.2, 0.5, 0.8, 1], ease: "easeInOut" }}
       >
         {/* Primary crimson glow */}
         <motion.div
@@ -54,7 +40,7 @@ export default function SplashScreen() {
             scale: [0.8, 1.2, 1, 1.1, 0.9],
             opacity: [0, 0.6, 0.8, 0.5, 0],
           }}
-          transition={{ duration: 3.5, ease: [0.43, 0.13, 0.23, 0.96] }}
+          transition={{ duration: 1.4, ease: [0.43, 0.13, 0.23, 0.96] }}
         />
 
         {/* Secondary blue accent */}
@@ -70,7 +56,7 @@ export default function SplashScreen() {
             x: [100, -50, 0],
             y: [100, -50, 0],
           }}
-          transition={{ duration: 3.2, delay: 0.3, ease: "easeOut" }}
+          transition={{ duration: 1.3, delay: 0.1, ease: "easeOut" }}
         />
 
         {/* Tertiary purple accent */}
@@ -86,7 +72,7 @@ export default function SplashScreen() {
             x: [-80, 40, 0],
             y: [-80, 40, 0],
           }}
-          transition={{ duration: 3, delay: 0.5, ease: "easeOut" }}
+          transition={{ duration: 1.2, delay: 0.2, ease: "easeOut" }}
         />
       </motion.div>
 
@@ -101,24 +87,24 @@ export default function SplashScreen() {
             className="text-[12rem] md:text-[16rem] lg:text-[20rem] font-black text-white tracking-[0.05em] leading-none font-serif-display"
             initial={{ y: "100%", opacity: 0 }}
             animate={{ 
-              y: fadeOut ? "-100%" : "0%", 
-              opacity: fadeOut ? 0 : 1 
+              y: "0%", 
+              opacity: 1 
             }}
             transition={{ 
-              duration: 1.2, 
-              delay: 0.3,
+              duration: 0.5, 
+              delay: 0,
               ease: [0.43, 0.13, 0.23, 0.96] 
             }}
           >
             <motion.span
               className="inline-block relative"
-              animate={!fadeOut ? {
+              animate={{
                 textShadow: [
                   "0 0 20px rgba(255, 255, 255, 0.1)",
                   "0 0 40px rgba(255, 255, 255, 0.3), 0 0 60px rgba(139, 0, 0, 0.2)",
                   "0 0 20px rgba(255, 255, 255, 0.1)",
                 ],
-              } : {}}
+              }}
               transition={{
                 duration: 3,
                 repeat: Infinity,
@@ -128,16 +114,16 @@ export default function SplashScreen() {
               <motion.span
                 className="inline-block"
                 initial={{ opacity: 0, x: -50 }}
-                animate={{ opacity: fadeOut ? 0 : 1, x: fadeOut ? -50 : 0 }}
-                transition={{ duration: 0.8, delay: 0.5, ease: [0.43, 0.13, 0.23, 0.96] }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.4, delay: 0.05, ease: [0.43, 0.13, 0.23, 0.96] }}
               >
                 S
               </motion.span>
               <motion.span
                 className="inline-block"
                 initial={{ opacity: 0, x: 50 }}
-                animate={{ opacity: fadeOut ? 0 : 1, x: fadeOut ? 50 : 0 }}
-                transition={{ duration: 0.8, delay: 0.7, ease: [0.43, 0.13, 0.23, 0.96] }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.4, delay: 0.15, ease: [0.43, 0.13, 0.23, 0.96] }}
               >
                 B
               </motion.span>
@@ -150,30 +136,30 @@ export default function SplashScreen() {
           className="flex items-center justify-center space-x-4 my-8"
           initial={{ opacity: 0, scale: 0 }}
           animate={{ 
-            opacity: fadeOut ? 0 : 1, 
-            scale: fadeOut ? 0 : 1 
+            opacity: 1, 
+            scale: 1 
           }}
-          transition={{ duration: 0.8, delay: 1.3, ease: "easeOut" }}
+          transition={{ duration: 0.3, delay: 0.35, ease: "easeOut" }}
         >
           <motion.div 
             className="h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"
             initial={{ width: 0 }}
-            animate={{ width: fadeOut ? 0 : 120 }}
-            transition={{ duration: 1, delay: 1.5, ease: "easeOut" }}
+            animate={{ width: 120 }}
+            transition={{ duration: 0.4, delay: 0.4, ease: "easeOut" }}
           />
           <motion.div 
             className="w-1.5 h-1.5 bg-white/60 rotate-45"
-            animate={!fadeOut ? {
+            animate={{
               scale: [1, 1.5, 1],
               opacity: [0.6, 1, 0.6],
-            } : {}}
+            }}
             transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
           />
           <motion.div 
             className="h-px bg-gradient-to-l from-transparent via-white/60 to-transparent"
             initial={{ width: 0 }}
-            animate={{ width: fadeOut ? 0 : 120 }}
-            transition={{ duration: 1, delay: 1.5, ease: "easeOut" }}
+            animate={{ width: 120 }}
+            transition={{ duration: 0.4, delay: 0.4, ease: "easeOut" }}
           />
         </motion.div>
 
@@ -181,23 +167,23 @@ export default function SplashScreen() {
         <motion.div
           className="overflow-hidden"
           initial={{ opacity: 0 }}
-          animate={{ opacity: fadeOut ? 0 : 1 }}
-          transition={{ duration: 0.6, delay: 1.8 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3, delay: 0.4 }}
         >
           <motion.p
             className="text-xl md:text-2xl text-white/90 font-light tracking-[0.2em] font-sans-modern"
             initial={{ y: 30, opacity: 0 }}
             animate={{ 
-              y: fadeOut ? -30 : 0, 
-              opacity: fadeOut ? 0 : 1 
+              y: 0, 
+              opacity: 1 
             }}
-            transition={{ duration: 0.8, delay: 1.8, ease: [0.43, 0.13, 0.23, 0.96] }}
+            transition={{ duration: 0.3, delay: 0.4, ease: [0.43, 0.13, 0.23, 0.96] }}
           >
             <motion.span
               className="inline-block"
               initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: fadeOut ? 0 : 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 2.0 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.45 }}
             >
               SOFTWARE & AI
             </motion.span>
@@ -205,8 +191,8 @@ export default function SplashScreen() {
             <motion.span
               className="inline-block"
               initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: fadeOut ? 0 : 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 2.2 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.55 }}
             >
               CYBERSECURITY
             </motion.span>
@@ -218,10 +204,10 @@ export default function SplashScreen() {
           className="absolute -bottom-32 left-1/2 transform -translate-x-1/2"
           initial={{ opacity: 0, scale: 0 }}
           animate={{ 
-            opacity: fadeOut ? 0 : [0, 0.3, 0.3, 0], 
-            scale: fadeOut ? 0 : [0, 1, 1, 0.8] 
+            opacity: [0, 0.3, 0.3, 0], 
+            scale: [0, 1, 1, 0.8] 
           }}
-          transition={{ duration: 2.5, delay: 2, times: [0, 0.3, 0.7, 1] }}
+          transition={{ duration: 0.8, delay: 0.4, times: [0, 0.3, 0.7, 1] }}
         >
           <div className="w-64 h-1 bg-gradient-to-r from-transparent via-white/20 to-transparent rounded-full" />
         </motion.div>
@@ -236,15 +222,15 @@ export default function SplashScreen() {
             left: `${20 + i * 10}%`,
             top: `${30 + (i % 3) * 20}%`,
           }}
-          animate={!fadeOut ? {
+          animate={{
             y: [-20, -60, -20],
             opacity: [0, 0.6, 0],
             scale: [0, 1, 0],
-          } : {}}
+          }}
           transition={{
             duration: 3 + i * 0.2,
             repeat: Infinity,
-            delay: 1.5 + i * 0.3,
+            delay: i * 0.05,
             ease: "easeInOut",
           }}
         />

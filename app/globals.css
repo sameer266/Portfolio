@@ -27,7 +27,9 @@
   }
 }
 
-* {
+/* the hand-drawn cursor belongs to the classic site only */
+.classic,
+.classic * {
   cursor: none !important;
 }
 

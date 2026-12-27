@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.sameerbaiju.com.np'),
   title: 'Sameer Baiju | Portfolio',
   description: 'Portfolio website for Sameer Baiju, full-stack developer and machine learning enthusiast.',
   generator: 'Next.js',
@@ -17,24 +18,15 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Sameer Baiju | Portfolio',
     description: 'Portfolio website for Sameer Baiju, full-stack developer and machine learning enthusiast.',
-    url: 'https://sameerbaiju.dev',
+    url: 'https://www.sameerbaiju.com.np',
     siteName: 'Sameer Baiju Portfolio',
-    images: [
-      {
-        url: '/favicon1.png',
-        width: 512,
-        height: 512,
-        alt: 'Sameer Baiju Profile Picture',
-      },
-    ],
     locale: 'en_US',
     type: 'website',
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'Sameer Baiju | Portfolio',
     description: 'Portfolio website for Sameer Baiju, full-stack developer and machine learning enthusiast.',
-    images: ['/favicon1.png'],
     creator: '@sameerbaiju',
   },
 }

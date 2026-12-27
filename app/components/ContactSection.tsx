@@ -88,7 +88,7 @@ export default function ContactSection() {
                     { icon: Mail, label: "Email", value: "sameerbaiju792@gmail.com", link: "mailto:sameerbaiju792@gmail.com" },
                     { icon: Phone, label: "Phone", value: "+977 9843019129", link: "tel:+9779843019129" },
                     { icon: MapPin, label: "Location", value: "Kathmandu, Nepal", link: null },
-                    { icon: Globe, label: "Website", value: "sammerbaiju.com.np", link: "https://sammerbaiju.com.np" },
+                    { icon: Globe, label: "Website", value: "sameerbaiju.com.np", link: "https://sameerbaiju.com.np" },
                   ].map((item, index) => (
                     <motion.div
                       key={index}
@@ -146,7 +146,7 @@ export default function ContactSection() {
                     { icon: Linkedin, label: "LinkedIn", href: "https://np.linkedin.com/in/sameer-baiju-7a3054240", color: "hover:border-blue-400/50 hover:bg-blue-400/5" },
                     { icon: Github, label: "GitHub", href: "https://github.com/sameer266", color: "hover:border-purple-400/50 hover:bg-purple-400/5" },
                     { icon: Mail, label: "Email", href: "mailto:sameerbaiju792@gmail.com", color: "hover:border-green-400/50 hover:bg-green-400/5" },
-                    { icon: Globe, label: "Website", href: "https://sammerbaiju.com.np", color: "hover:border-orange-400/50 hover:bg-orange-400/5" },
+                    { icon: Globe, label: "Website", href: "https://sameerbaiju.com.np", color: "hover:border-orange-400/50 hover:bg-orange-400/5" },
                   ].map((social, index) => (
                     <motion.div
                       key={index}
@@ -185,7 +185,7 @@ export default function ContactSection() {
         >
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-white/40 font-light font-sans-body text-sm">
-              © 2024 Sameer Baiju. Building the future with secure, scalable solutions.
+              © {new Date().getFullYear()} Sameer Baiju. Building the future with secure, scalable solutions.
             </p>
             
             <div className="flex items-center space-x-2">

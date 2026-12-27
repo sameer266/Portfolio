@@ -7,11 +7,15 @@ export default function StarryBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
+    const canvasElement = canvasRef.current
+    if (!canvasElement) return
 
-    const ctx = canvas.getContext("2d")
-    if (!ctx) return
+    const context = canvasElement.getContext("2d")
+    if (!context) return
+
+    // Non-null types so the classes and callbacks below can use them safely
+    const canvas: HTMLCanvasElement = canvasElement
+    const ctx: CanvasRenderingContext2D = context
 
     // Set canvas size
     const resizeCanvas = () => {
