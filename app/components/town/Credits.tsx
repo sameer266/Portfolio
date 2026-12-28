@@ -23,7 +23,7 @@ export default function Credits({ reduced, onReplay, onContact, onClose }: Props
       <div className={s.creditsBar}><button className={s.plain} onClick={onClose}>Back to the town</button></div>
       <div className={s.roll} ref={box} tabIndex={0} data-scroll>
         <div className={s.rollPad} />
-        <p className={s.rollTitle}>A Morning in the Valley</p>
+        <p className={s.rollTitle}>An Evening in the Valley</p>
         <p className={s.rollSub}>and the people, tools and work behind it</p>
         {CREDITS.map((g) => (
           <section key={g.title}><h2>{g.title}</h2><dl>{g.lines.map(([a, b]) => <div key={a}><dt>{a}</dt>{b && <dd>{b}</dd>}</div>)}</dl></section>

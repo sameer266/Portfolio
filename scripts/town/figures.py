@@ -47,30 +47,6 @@ def naga():
         x, y = P[..., 0], P[..., 1]; sc = np.sin(x * 190 + (np.floor(y * 55) % 2) * np.pi) * np.sin(y * 55 * np.pi * 2) * 0.0022 * (y < -0.13) ; rib = np.sin(y * 210) * 0.0022 * (np.abs(x) > 0.085) * (y > 0.08) * (y < 0.33); leaf = 0.004 * np.sin(np.hypot(np.abs(x) - 0.17, (y + 0.08) % 0.12 - 0.06) * 260) * (np.abs(x) > 0.155) * (P[..., 2] < 0.02); return sc + rib + leaf + 0.0022 * noise(P * V(70, 5, 70), 1, 1)
     return s.mesh((-0.24, -0.4, -0.06), (0.24, 0.47, 0.24), 0.0036, paint, 0.022, bump)
 
-def lion():
-    s = Sculpt(); st = "#a39c8d"; m = lambda f: (lambda P: f(np.concatenate([np.abs(P[..., :1]), P[..., 1:]], -1)))
-    s.add(lambda P: path(P, [(0, 0.42, -0.3), (0, 0.72, -0.08), (0, 0.98, 0.12)], [0.27, 0.25, 0.22]), st, 0.08).add(lambda P: ell(P, (0, 0.88, 0.2), (0.23, 0.27, 0.2)), st, 0.08)
-    s.add(m(lambda P: ell(P, (0.21, 0.36, -0.24), (0.15, 0.27, 0.29))), st, 0.04).add(m(lambda P: cap(P, (0.24, 0.2, -0.05), (0.25, 0.1, 0.12), 0.09, 0.09)), st, 0.04)
-    s.add(m(lambda P: path(P, [(0.17, 0.85, 0.2), (0.18, 0.45, 0.32), (0.18, 0.14, 0.35)], [0.12, 0.085, 0.075])), st, 0.05).add(m(lambda P: ell(P, (0.18, 0.085, 0.43), (0.1, 0.075, 0.14))), st, 0.03)
-    for t in (-0.055, 0.0, 0.055): s.add(m(lambda P, t=t: cap(P, (0.18 + t, 0.08, 0.5), (0.18 + t, 0.05, 0.57), 0.032, 0.025)), st, 0.008)
-    s.add(lambda P: ell(P, (0, 1.24, 0.24), (0.25, 0.23, 0.24)), st, 0.06).add(lambda P: box(P, (0, 1.21, 0.46), (0.15, 0.055, 0.12), 0.05), st, 0.05).add(lambda P: box(P, (0, 1.055, 0.42), (0.13, 0.035, 0.12), 0.03), st, 0.03)
-    s.cut(lambda P: box(P, (0, 1.118, 0.5), (0.125, 0.03, 0.12), 0.025), "#3c362e", 0.015)
-    for x in np.linspace(-0.09, 0.09, 6): s.add(lambda P, x=x: ell(P, (x, 1.142, 0.545), (0.014, 0.022, 0.013)), st, 0.004)
-    s.add(m(lambda P: cap(P, (0.105, 1.15, 0.54), (0.11, 1.08, 0.55), 0.02, 0.006)), st, 0.006).add(lambda P: ell(P, (0, 1.275, 0.555), (0.065, 0.04, 0.04)), st, 0.02)
-    s.add(m(lambda P: ell(P, (0.105, 1.335, 0.42), (0.05, 0.045, 0.045))), st, 0.008).add(m(lambda P: path(P, [(0.03, 1.36, 0.46), (0.11, 1.41, 0.42), (0.19, 1.4, 0.32)], [0.026, 0.033, 0.016])), st, 0.012).add(m(lambda P: ell(P, (0.21, 1.42, 0.2), (0.05, 0.09, 0.04))), st, 0.02)
-    rng = np.random.default_rng(2)
-    for row in range(6):
-        for i in range(9):
-            a = np.radians(-118 + i * 29.5 + (row % 2) * 14); r = 0.265 - 0.008 * row; y = 1.38 - row * 0.105; z = 0.13 + np.cos(a) * r * (0.55 if np.cos(a) > 0 else 1.0) - row * 0.012; x = np.sin(a) * r
-            if z > 0.27: continue
-            s.add(lambda P, c=(x, y, z): ell(P, c, (0.058, 0.055, 0.058)), st, 0.008)
-    s.add(lambda P: path(P, [(0, 0.3, -0.5), (0.0, 0.55, -0.6), (0, 0.85, -0.5), (0, 1.0, -0.42)], [0.06, 0.07, 0.09, 0.03]), st, 0.03).add(lambda P: torus(P - 0, (0, 0.93, 0.2), 0.225, 0.025, 1), st, 0.008)
-    for i in range(7): a = np.radians(-66 + i * 22); s.add(lambda P, c=(np.sin(a) * 0.235, 0.88 - 0.05 * np.cos(a), 0.2 + np.cos(a) * 0.225): ell(P, c, (0.026, 0.036, 0.02)), st, 0.005)
-    s.add(lambda P: box(P, (0, -0.02, 0), (0.42, 0.06, 0.66), 0.015), st, 0.01)
-    def paint(P, N, C, occ):
-        l = fbm(P, 5, 4); C *= (0.9 + 0.35 * l)[:, None]; up = np.clip(N[:, 1], 0, 1) * (l > 0.05); C = C * (1 - 0.3 * up[:, None]) + srgb("#6d6b3c") * 0.3 * up[:, None]; red = (np.hypot(P[:, 0], P[:, 1] - 1.41) < 0.05) & (P[:, 2] > 0.3); C[red] = srgb("#a5281a"); return C
-    return s.mesh((-0.5, -0.09, -0.74), (0.5, 1.6, 0.74), 0.0105, paint, 0.06, lambda P: 0.004 * noise(P, 30, 1))
-
 def dog():
     s = Sculpt(); c, l = "#a8713f", "#d7bd94"
     s.add(lambda P: path(P, [(-0.24, 0.1, 0.02), (-0.2, 0.125, -0.13), (-0.02, 0.135, -0.2), (0.17, 0.125, -0.15), (0.25, 0.11, 0.0)], [0.105, 0.125, 0.12, 0.12, 0.095]), c, 0.05)
@@ -160,14 +136,20 @@ def seated(woman=False):
         x, y, z = P.T; k = np.abs(C - srgb(CHARCOAL)).sum(1) < 0.02; hem = k & (y < 0.32) & (np.hypot(x * 0.9, z - 0.05) > 0.235); C[hem] = srgb(RED); return C * (0.88 + 0.24 * fbm(P, 9, 3))[:, None]
     return s.figure((-0.42, -0.01, -0.28), (0.42, 1.1, 0.42), 0.0075, 0.775, seat, 0.045, lambda P: 0.004 * np.sin(P[..., 1] * 45 + 7 * noise(P, 3)) + 0.003 * noise(P, 14, 2))
 
-def spout():
-    """Hiti: the makara water spout."""
-    s = Sculpt(); st = "#8d8574"; m = lambda f: (lambda P: f(np.concatenate([np.abs(P[..., :1]), P[..., 1:]], -1)))
-    s.add(lambda P: path(P, [(0, 0, -0.1), (0, 0.03, 0.25), (0, 0.0, 0.5)], [0.15, 0.13, 0.095]), st, 0.03).add(lambda P: path(P, [(0, 0.1, 0.38), (0, 0.2, 0.55), (0, 0.32, 0.54), (0, 0.34, 0.45)], [0.08, 0.055, 0.04, 0.02]), st, 0.03).add(m(lambda P: ell(P, (0.105, 0.12, 0.28), (0.045, 0.045, 0.045))), st, 0.01).add(m(lambda P: path(P, [(0.07, 0.17, 0.33), (0.13, 0.19, 0.24), (0.15, 0.14, 0.1)], [0.022, 0.028, 0.012])), st, 0.01).cut(lambda P: cap(P, (0, 0.035, 0.36), (0, 0.02, 0.7), 0.05), "#2e2a22", 0.01)
-    for i in range(4): s.add(m(lambda P, i=i: path(P, [(0.13, -0.05 + i * 0.05, 0.1 - i * 0.02), (0.17, 0.0 + i * 0.05, 0.02)], [0.025, 0.012])), st, 0.008)
-    def paint(P, N, C, occ): l = fbm(P, 9, 4); C *= (0.9 + 0.3 * l)[:, None]; w = np.clip(l + 0.3 - P[:, 1] * 2, 0, 1)[:, None]; return C * (1 - 0.5 * w) + srgb("#4b5526") * 0.5 * w
-    return s.mesh((-0.24, -0.2, -0.2), (0.24, 0.42, 0.66), 0.008, paint, 0.04, lambda P: 0.003 * noise(P, 40, 1))
+def sukunda():
+    """Newar oil lamp: ribbed vessel on a flared foot, a leaf-shaped dish in front, Ganesh above it under a hood of nagas."""
+    s = Sculpt(); W = "#ffffff"; E = lambda c, r: (lambda P: ell(P, c, r)); mir = lambda P: np.concatenate([np.abs(P[..., :1]), P[..., 1:]], -1); both = lambda f: (lambda P: f(mir(P)))
+    disc = lambda y, r, h: (lambda P: np.maximum(np.hypot(P[..., 0], P[..., 2]) - r, np.abs(P[..., 1] - y) - h)); s.add(disc(0.006, 0.062, 0.006), W, 0.004).add(lambda P: cap(P, (0, 0.012, 0), (0, 0.05, 0), 0.05, 0.02), W, 0.01).add(disc(0.052, 0.03, 0.004), W, 0.004)
+    s.add(lambda P: ell(P, (0, 0.105, 0), (0.072, 0.054, 0.072)) + 0.0022 * np.cos(np.arctan2(P[..., 0], P[..., 2]) * 22) * np.clip(1 - np.abs(P[..., 1] - 0.1) * 18, 0, 1), W, 0.006); [s.add(lambda P, y=y, r=r: torus(P, (0, y, 0), r, 0.0035, 1), W, 0.002) for y, r in ((0.143, 0.052), (0.066, 0.05), (0.151, 0.045))]; s.add(lambda P: cap(P, (0, 0.15, 0), (0, 0.185, 0), 0.034, 0.03), W, 0.006).add(lambda P: torus(P, (0, 0.187, 0), 0.034, 0.005, 1), W, 0.003)
+    # the dish, held out on a stem
+    s.add(lambda P: path(P, [(0, 0.075, 0.05), (0, 0.07, 0.09), (0, 0.086, 0.12)], [0.012, 0.009, 0.012]), W, 0.008); leaf = lambda P, g: np.maximum(np.hypot(P[..., 0] * (1 + 1.1 * np.clip((P[..., 2] - 0.135) * 12, 0, 1.4)), (P[..., 2] - 0.135) * 0.86) - 0.044 + g, np.abs(P[..., 1] - 0.098 - 1.6 * (P[..., 2] - 0.135) ** 2) - 0.011); s.add(lambda P: leaf(P, 0), W, 0.004).cut(lambda P: leaf(P - V(0, 0.008, 0), 0.006), None, 0.002)
+    # Ganesh
+    G = V(0, 0.118, 0.078); g = lambda c, r: E(tuple(G + V(*c)), r); s.add(g((0, 0.012, 0), (0.026, 0.022, 0.017)), W, 0.006).add(both(lambda P: path(P, [G + V(0.012, -0.006, 0.004), G + V(0.031, -0.008, 0.013), G + V(0.006, -0.011, 0.021)], [0.010, 0.009, 0.006])), W, 0.004).add(g((0, 0.043, 0.006), (0.0165, 0.017, 0.016)), W, 0.003).add(both(lambda P: ell(P, G + V(0.026, 0.043, 0.0), (0.013, 0.0155, 0.004))), W, 0.003).add(lambda P: path(P, [G + V(0, 0.040, 0.02), G + V(-0.002, 0.026, 0.028), G + V(-0.007, 0.012, 0.027), G + V(-0.014, 0.010, 0.023)], [0.0075, 0.006, 0.0045, 0.0035]), W, 0.003).add(lambda P: cap(P, G + V(0, 0.056, 0.003), G + V(0, 0.076, 0.001), 0.012, 0.003), W, 0.003).add(both(lambda P: path(P, [G + V(0.022, 0.024, 0.0), G + V(0.036, 0.014, 0.006), G + V(0.034, 0.03, 0.012)], [0.007, 0.0055, 0.0045])), W, 0.003).add(both(lambda P: ell(P, G + V(0.007, 0.046, 0.0205), (0.0028, 0.0022, 0.002))), W, 0.001)
+    # serpent hoods fan out behind, and their bodies make the handle
+    for i in range(-2, 3): a = i * 0.42; t = V(np.sin(a) * 0.062, 0.215 + np.cos(a) * 0.062, 0.052 + 0.012 * (abs(i) < 2)); s.add(lambda P, t=t, a=a: path(P, [(np.sin(a) * 0.018, 0.17, 0.034), (np.sin(a) * 0.048, 0.212 + 0.03 * np.cos(a), 0.036), t], [0.010, 0.0115, 0.009]), W, 0.006).add(lambda P, t=t: ell(P, t + V(0, 0.0, 0.006), (0.0115, 0.009, 0.013)), W, 0.003); [s.add(E(tuple(t + V(q * 0.006, 0.006, 0.012)), (0.0025,) * 3), W, 0.001) for q in (-1, 1)]
+    s.add(lambda P: path(P, [(0, 0.235, 0.036), (0, 0.292, 0.012), (0, 0.29, -0.045), (0, 0.225, -0.078), (0, 0.13, -0.07)], [0.010, 0.0085, 0.0075, 0.007, 0.008]), W, 0.006)
+    return s.mesh((-0.1, -0.004, -0.1), (0.1, 0.32, 0.2), 0.0021, None, 0.014, lambda P: 0.0006 * np.sin(P[..., 1] * 520) * (np.abs(P[..., 1] - 0.04) < 0.02) + 0.0004 * noise(P, 60, 2))
 
-ALL = dict(lakhey=lakhey, lion=lion, dog=dog, pigeon=pigeon, woman_pot=woman_pot, woman=woman, naga=naga, man_walk=man_walk, seated_man=seated, seated_woman=lambda: seated(True), spout=spout)
+ALL = dict(sukunda=sukunda, lakhey=lakhey, dog=dog, pigeon=pigeon, woman_pot=woman_pot, woman=woman, naga=naga, man_walk=man_walk, seated_man=seated, seated_woman=lambda: seated(True))
 if __name__ == "__main__":
     for n in sys.argv[2:] or ALL: save(f"{sys.argv[1]}/{n}.glb", {n: ALL[n]()})

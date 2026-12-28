@@ -15,11 +15,12 @@ const Entry = ({ c }: { c: Card }) => (
 )
 
 export default function TownText() {
-  const [arrival, courtyard, workshop, temple, lantern] = CHAPTERS
+  const [arrival, , chaitya, courtyard, workshop, temple, lantern] = CHAPTERS
   return (
     <>
       <header><h1>{arrival.title}</h1><p>{arrival.text}</p></header>
-      <section><h2>{courtyard.title}: about me</h2><p>{courtyard.text}</p>{["drive", "peacock", "lakhey", "tulsi"].map((id) => <Entry key={id} c={CARDS[id]} />)}<h3>Skills</h3><dl>{SKILLS.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
+      <section><h2>{chaitya.title}: what drives me</h2><p>{chaitya.text}</p><Entry c={CARDS.drive} /></section>
+      <section><h2>{courtyard.title}: about me</h2><p>{courtyard.text}</p>{["peacock", "lakhey", "tulsi"].map((id) => <Entry key={id} c={CARDS[id]} />)}<h3>Skills</h3><dl>{SKILLS.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
       <section><h2>{workshop.title}: projects</h2><p>{workshop.text}</p>{PROJECTS.map((p) => <Entry key={p.id} c={p} />)}</section>
       <section><h2>{temple.title}: experience and education</h2><p>{temple.text}</p><Entry c={CARDS.work} /><Entry c={CARDS.study} /></section>
       <section><h2>{lantern.title}: contact</h2><p>{lantern.text}</p><address><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>, <a href={CONTACT.tel}>{CONTACT.phone}</a>, {CONTACT.place}</address><Links links={[...CONTACT.links, RESUME]} /></section>

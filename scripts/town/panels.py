@@ -1,11 +1,11 @@
-"""Painted and carved close-up pieces. Run: python panels.py <texture out> <mesh out> [mask|road|window ...]
-mask: hand painting for the Lakhey, projected from the front. road: herringbone brick. window: the peacock window."""
+"""Painted and carved close-up pieces. Run: python panels.py <texture out> <mesh out> [mask|road|window|gate ...]
+mask: hand painting for the Lakhey, projected from the front. road: herringbone brick. window: the peacock window. gate: the Golden Gate."""
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter, zoom
 from scipy.interpolate import PchipInterpolator, CubicSpline
 from sdf import save, srgb
-TO, MO = sys.argv[1:3]; only = sys.argv[3:] or ["mask", "road", "window"]
+TO, MO = sys.argv[1:3]; only = sys.argv[3:] or ["mask", "road", "window", "gate"]
 clip = lambda v, a=0, b=1: np.clip(v, a, b); dome = lambda d: np.sqrt(clip(1 - d * d))
 def out(a, name, q=90): Image.fromarray((clip(a) * 255 + 0.5).astype(np.uint8)).save(f"{TO}/{name}.webp", quality=q, method=6)
 def normals(Z, px, wrap=False):
@@ -162,4 +162,94 @@ def window():
     u, inv = np.unique(F, return_inverse=True); V = V[u]; F = inv.reshape(F.shape); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = e[:, 0].astype(np.int64) * len(V) + e[:, 1]; rev = e[:, 1].astype(np.int64) * len(V) + e[:, 0]; B = e[~np.isin(key, rev)]                                   # give open edges a side wall back to the brick
     back = V.copy(); back[:, 2] = -0.02; n0 = len(V); F = np.concatenate([F, np.stack([B[:, 0], B[:, 0] + n0, B[:, 1]], -1), np.stack([B[:, 1], B[:, 0] + n0, B[:, 1] + n0], -1)]); V = np.concatenate([V, back]); u, inv = np.unique(F, return_inverse=True); V = V[u]; F = inv.reshape(F.shape)
     save(f"{MO}/peacock.glb", dict(peacock=(V, np.tile(np.array([0, 0, 1], np.float32), (len(V), 1)), np.ones((len(V), 3)), F))); print("size", W * px, H * px)
+def gate():
+    """Sun Dhoka, the Golden Gate of Bhaktapur, as one sheet of hammered gilt copper. Metres; x from the centre, y up from the sill."""
+    q = 560; X, Yt = 1.82, 4.02; W, H = int(2 * X * q), int(Yt * q); xs = (np.arange(W) + 0.5) / q - X; ys = Yt - (np.arange(H) + 0.5) / q; Z = np.full((H, W), -1.0)
+    where = lambda c, v: np.where(c, v, -1.0)
+    def put(x0, x1, y0, y1, f, sym=True, add=False):
+        for s in ((1, -1) if sym else (1,)):
+            a, b = (x0, x1) if s > 0 else (-x1, -x0); i0, i1 = max(0, int((a + X) * q)), min(W, int((b + X) * q) + 1); j0, j1 = max(0, int((Yt - y1) * q)), min(H, int((Yt - y0) * q) + 1)
+            if i1 <= i0 or j1 <= j0: continue
+            x, y = np.meshgrid(xs[i0:i1] * s, ys[j0:j1]); v = f(x, y); R = Z[j0:j1, i0:i1]; Z[j0:j1, i0:i1] = np.where((v > -0.5) & (R > -0.5), R + v, R) if add else np.maximum(R, v)
+    def ball(cx, cy, rx, ry, z, h, a=0, sym=True): m = max(rx, ry) * 1.05; c, s = np.cos(a), np.sin(a); put(cx - m, cx + m, cy - m, cy + m, lambda x, y: (lambda e: where(e < 1, z + h * dome(e)))(np.hypot(((x - cx) * c + (y - cy) * s) / rx, (-(x - cx) * s + (y - cy) * c) / ry)), sym)
+    def rope(pts, r, z, h, sym=True, scale=0, z1=None):
+        p = np.array(pts, float); r = np.broadcast_to(np.array(r, float), (len(p),)); t = np.linspace(0, len(p) - 1, max(24, len(p) * 7)); cs = CubicSpline(np.arange(len(p)), p) if len(p) > 2 else (lambda t: p[0] + (p[1] - p[0]) * t[:, None]); f = cs(t); rr = np.interp(t, range(len(p)), r); m = max(r)
+        def g(x, y):
+            best = np.full(x.shape, 9.0); at = np.zeros(x.shape); L = 0.0
+            for a in range(len(f) - 1): (ax, ay), (bx, by) = f[a], f[a + 1]; vx, vy = bx - ax, by - ay; l = np.hypot(vx, vy) + 1e-9; k = clip(((x - ax) * vx + (y - ay) * vy) / l ** 2); e = np.hypot(x - ax - k * vx, y - ay - k * vy) / (rr[a] + (rr[a + 1] - rr[a]) * k); at = np.where(e < best, L + k * l, at); best = np.minimum(best, e); L += l
+            zz = z if z1 is None else z + (z1 - z) * at / L; return where(best < 1, zz + h * dome(best) - (scale * (0.5 + 0.5 * np.cos(at * 420 + best * 2.2)) if scale else 0))
+        put(f[:, 0].min() - m, f[:, 0].max() + m, f[:, 1].min() - m, f[:, 1].max() + m, g, sym)
+    def leaf(cx, cy, L, w, a, z, h, sym=True):
+        c, s = np.cos(a), np.sin(a); m = L + w
+        def g(x, y): u = ((x - cx) * c + (y - cy) * s) / L; v = (-(x - cx) * s + (y - cy) * c) / w; e = np.abs(v) / (np.sin(np.pi * clip(u, 0, 1) ** 0.75) ** 0.8 * (0.86 + 0.14 * np.abs(np.cos(u * 14))) + 1e-3); return where((u > 0) & (u < 1) & (e < 1), z + h * (dome(e) * 0.75 + 0.25 - 0.3 * np.exp(-(v * 9) ** 2) - 0.2 * (np.abs(np.sin(u * 14 - np.abs(v) * 4)) < 0.28)))
+        put(cx - m, cx + m, cy - m, cy + m, g, sym)
+    P = lambda x, n: (x / n) % 1 - 0.5
+    def curl(cx, cy, r, a, z, h, sym=True): put(cx - r, cx + r, cy - r, cy + r, lambda x, y: (lambda d, t: where(d < 1, z + h * dome(d * 0.96) * (0.55 + 0.45 * np.cos(d * 13 - t))))(np.hypot(x - cx, y - cy) / r, np.arctan2(y - cy, x - cx) + a), sym)
+    def deity(cx, cy, k, z, arms=2, heads=1, sit=True, sym=True, sway=0.0, glow=True):
+        """k = height in metres, cy = the seat"""
+        o = lambda u, v: (cx + u * k, cy + v * k); d = 0.16 * k
+        if glow: put(cx - 0.42 * k, cx + 0.42 * k, cy - 0.02, cy + 1.12 * k, lambda x, y: (lambda e: where((e < 1) & (y > cy), z - 0.35 * d + 0.12 * d * (e > 0.86) + 0.1 * d * (np.abs(np.sin(np.arctan2(y - cy - 0.6 * k, x - cx) * 19)) > 0.5) * (e > 0.7)))(np.hypot((x - cx) / (0.4 * k), (y - cy - 0.5 * k) / (0.58 * k))), sym)
+        if sit: rope([o(-0.3, 0.13), o(-0.05, 0.1), o(0.12, 0.06)], [0.1 * k, 0.09 * k, 0.05 * k], z + 0.1 * d, d, sym); rope([o(0.3, 0.13), o(0.05, 0.1), o(-0.12, 0.06)], [0.1 * k, 0.09 * k, 0.05 * k], z + 0.1 * d, d, sym); y0 = 0.14
+        else: rope([o(-0.07 + sway, 0.36), o(-0.11, 0.18), o(-0.08, 0.02)], [0.085 * k, 0.06 * k, 0.04 * k], z, d, sym); rope([o(0.07 + sway, 0.36), o(0.13, 0.18), o(0.11, 0.02)], [0.085 * k, 0.06 * k, 0.04 * k], z, d, sym); y0 = 0.36
+        if not sit:                                                                          # long pleated skirt and a hanging sash
+            put(cx - 0.3 * k, cx + 0.3 * k, cy, cy + 0.42 * k, lambda x, y: (lambda u, v: where((v > 0.05) & (v < 0.41) & (np.abs(u) < 0.1 + (0.41 - v) * 0.42), z + 0.35 * d + 0.75 * d * dome(np.abs(u) / (0.1 + (0.41 - v) * 0.42)) + 0.1 * d * np.cos(u / (0.1 + (0.41 - v) * 0.42) * 15) + 0.25 * d * (v < 0.085)))((x - cx) / k, (y - cy) / k), sym); rope([o(0, 0.4), o(0.02, 0.24), o(-0.01, 0.1)], [0.03 * k, 0.034 * k, 0.045 * k], z + 1.0 * d, 0.35 * d, sym, 0.1 * d)
+        rope([o(sway, y0), o(sway * 0.4, y0 + 0.16), o(0, 0.62)], [0.115 * k, 0.08 * k, 0.12 * k], z + 0.15 * d, d, sym); ball(*o(0, 0.6), 0.1 * k, 0.05 * k, z + 0.75 * d, 0.45 * d, 0, sym)
+        for i in range(arms):
+            for s in (-1, 1): a = np.pi * (0.02 + 0.46 * (i / max(arms - 1, 1))) - 0.62; e = (s * (0.2 + 0.08 * np.cos(a)), 0.6 + 0.16 * np.sin(a)); h = (s * (0.24 + 0.17 * np.cos(a)), 0.63 + 0.33 * np.sin(a)); rope([o(s * 0.11, 0.66), o(*e), o(*h)], [0.042 * k, 0.034 * k, 0.026 * k], z + (0.2 - 0.03 * i) * d, 0.75 * d, sym); ball(*o(*h), 0.034 * k, 0.034 * k, z + 0.3 * d, 0.8 * d, 0, sym); rope([o(h[0], h[1]), o(h[0] * 1.14, h[1] + 0.1)], [0.014 * k, 0.022 * k], z + 0.2 * d, 0.6 * d, sym)
+        for j in range(heads):
+            u = 0 if j == 0 else (-1) ** j * 0.085 * ((j + 1) // 2); r = 0.075 if j == 0 else 0.06; w = z + (0.8 if j == 0 else 0.45) * d; ball(*o(u, 0.8), r * k, r * 1.22 * k, w, 0.9 * d, 0, sym); ball(*o(u, 0.795), 0.013 * k, 0.03 * k, w + 0.88 * d, 0.2 * d, 0, sym); [ball(*o(u + s * 0.03, 0.818), 0.017 * k, 0.009 * k, w + 0.76 * d, 0.16 * d, 0, sym) for s in (-1, 1)]; ball(*o(u, 0.757), 0.022 * k, 0.008 * k, w + 0.72 * d, 0.16 * d, 0, sym)
+            for t in (-1, -0.5, 0, 0.5, 1): leaf(*o(u + t * 0.05, 0.87), (0.13 - 0.05 * abs(t)) * k, 0.028 * k, np.pi / 2 - t * 0.5, w * 0.5 + 0.5 * (z + 0.6 * d), 0.7 * d, sym)
+        for t in np.linspace(-1, 1, 9): ball(*o(t * 0.09, 0.655 - 0.05 * (1 - t * t)), 0.012 * k, 0.012 * k, z + 1.05 * d, 0.3 * d, 0, sym)
+    # ---- door frame: plain bevelled bands, a beaded edge, and a jamb of eight small deities
+    fr = lambda x, y: np.maximum(x - 0.54, y - 2.15)
+    put(0, 0.75, 0, 2.38, lambda x, y: (lambda d: where(((x > 0.54) | (y > 2.15)) & (d < 0.205), 0.05 + 0.045 * clip(d / 0.03) * (d < 0.1) + 0.055 * (d >= 0.1) * (d < 0.17) - 0.0 + 0.075 * dome((d - 0.187) / 0.017) * (d >= 0.17) - 0.012 * (np.abs(d - 0.06) < 0.004)))(fr(x, y)))
+    put(0, 0.75, 0, 2.38, lambda x, y: (lambda d, t: where(((x > 0.54) | (y > 2.15)) & (np.hypot(d - 0.135, P(t, 0.05) * 0.05) < 0.018), 0.105 + 0.016 * dome(np.hypot(d - 0.135, P(t, 0.05) * 0.05) / 0.018)))(fr(x, y), np.where(x - 0.54 > y - 2.15, y, x)))
+    put(0.755, 1.06, 0, 2.38, lambda x, y: where((x > 0.758) & (x < 1.055), 0.045 + 0.03 * (np.abs(x - 0.907) > 0.128) + 0.008 * dome(P(y, 0.02) / 0.5) * (np.abs(x - 0.907) > 0.128)))
+    for i in range(8):
+        y = 0.36 + i * 0.25; put(0.775, 1.04, y - 0.035, y + 0.005, lambda x, yy, y=y: where(np.abs(x - 0.907) < 0.125, 0.1 + 0.028 * dome(P(x, 0.031) / 0.5) * (yy < y - 0.01) + 0.02 * (yy > y - 0.01))); deity(0.907, y + 0.004, 0.2, 0.07, 2 + i % 2, 1, i % 3 != 1)
+    # makara guardians at the foot of each jamb
+    put(0.745, 1.09, 0, 0.1, lambda x, y: where((x > 0.75) & (x < 1.085), 0.15 + 0.02 * (y > 0.08))); ball(0.91, 0.21, 0.12, 0.1, 0.07, 0.13); ball(0.99, 0.185, 0.07, 0.05, 0.13, 0.1); rope([(0.99, 0.2), (1.06, 0.225), (1.07, 0.28), (1.03, 0.3)], [0.038, 0.03, 0.02, 0.01], 0.14, 0.06); ball(0.9, 0.245, 0.023, 0.021, 0.2, 0.03); [leaf(0.82, 0.2 + i * 0.03, 0.1, 0.022, 2.6 - i * 0.35, 0.09, 0.06) for i in range(4)]
+    # lintel cornice with its row of beads, stepping out at the sides
+    L = lambda y: 1.10 + (y - 2.36) * 0.9
+    put(0, 1.3, 2.36, 2.555, lambda x, y: where(x < L(y), 0.11 + (y - 2.36) * 0.72 + 0.014 * dome(P(y, 0.048) / 0.5) + 0.02 * (y > 2.535))); put(0, 1.22, 2.42, 2.475, lambda x, y: where((x < 1.13) & (np.hypot(P(x, 0.052) * 0.052, y - 2.447) < 0.0245), 0.168 + 0.045 * dome(np.hypot(P(x, 0.052) * 0.052, y - 2.447) / 0.0245)))
+    # ---- torana
+    y0, top = 2.555, 3.97; half = lambda y: 1.06 * clip(1 - ((y - y0) / (top - y0)) ** 2.05) ** 0.56; inn = lambda x, y, k=1.0: np.hypot(x / (0.76 * k), (y - y0) / (0.8 * k)); put(0, 1.1, y0, top, lambda x, y: where(x < half(y), 0.06 + 0.03 * (half(y) - x < 0.02)))
+    r = np.random.default_rng(8)
+    for ring in range(9):                                                                   # dense scrollwork following the arch
+        k = 1.10 + ring * 0.068; n = 13 + ring * 2
+        for i in range(n):
+            t = (i + 0.5 * (ring % 2) + 0.2) / n * np.pi / 2; x, y = 0.76 * k * np.sin(t), y0 + 0.8 * k * np.cos(t)
+            if y > top - 0.02 or x > half(y) - 0.012 or y < y0 + 0.02: continue
+            curl(x, y, 0.042 + 0.008 * r.random(), r.random() * 6.3, 0.068, 0.036); leaf(x, y, 0.075, 0.019, np.pi / 2 - t + r.uniform(-0.9, 0.9), 0.07, 0.04)
+    for t in np.linspace(0, 1, 34): y = y0 + 0.03 + (top - y0 - 0.12) * t; x = half(y); dx = half(y + 0.01) - x; leaf(x - 0.028, y, 0.062, 0.022, np.arctan2(0.01, dx) - 0.55, 0.075, 0.035)
+    # inner arch: trefoil moulding round a smooth field
+    lob = lambda x, y: np.minimum(np.hypot(x / 0.4, (y - y0 - 0.32) / 0.4), np.hypot((x - 0.4) / 0.3, (y - y0 - 0.12) / 0.3))
+    put(0, 0.86, y0, y0 + 0.92, lambda x, y: (lambda e: where(e < 1.09, np.where(e > 0.94, 0.135 + 0.03 * dome((e - 1.015) / 0.075), 0.055)))(inn(x, y))); put(0, 0.8, y0, y0 + 0.86, lambda x, y: where((inn(x, y) < 0.95) & (lob(x, y) > 1), 0.1 + 0.022 * (lob(x, y) < 1.075)))
+    for t in np.linspace(0.06, 1.52, 24): ball(0.76 * 1.015 * np.sin(t), y0 + 0.8 * 1.015 * np.cos(t), 0.012, 0.012, 0.16, 0.014)
+    put(0, 0.42, y0, y0 + 0.075, lambda x, y: where(x < 0.4, 0.15 + 0.03 * dome(P(x, 0.05) / 0.5) * (y < y0 + 0.055) + 0.02 * (y > y0 + 0.055)), True)
+    deity(0, y0 + 0.08, 0.66, 0.085, 6, 4, False, False, 0.02); deity(0.52, y0 + 0.05, 0.34, 0.06, 2, 1, False); deity(0.215, y0 + 0.07, 0.17, 0.1, 2, 1, True, glow=False)
+    # side guardians: makaras with raised trunks, then water spirits riding jewels and coiled serpents
+    ball(0.93, y0 + 0.12, 0.12, 0.082, 0.09, 0.11, -0.2); rope([(0.95, y0 + 0.13), (1.01, y0 + 0.21), (0.97, y0 + 0.31), (0.9, y0 + 0.33), (0.885, y0 + 0.27)], [0.055, 0.044, 0.036, 0.026, 0.014], 0.11, 0.075, scale=0.008); ball(0.915, y0 + 0.155, 0.02, 0.02, 0.19, 0.03); rope([(1.0, y0 + 0.08), (1.05, y0 + 0.11), (1.075, y0 + 0.17)], [0.02, 0.014, 0.006], 0.14, 0.05); [leaf(0.84, y0 + 0.09 + i * 0.025, 0.1, 0.024, 2.5 - i * 0.3, 0.1, 0.06) for i in range(4)]
+    for x, y, k in ((0.855, y0 + 0.41, 0.075), (0.61, y0 + 0.745, 0.07)): ball(x, y, k, k, 0.09, 0.085); [curl(x + np.sin(a) * k * 0.55, y + np.cos(a) * k * 0.55, k * 0.36, a, 0.15, 0.035) for a in np.linspace(0, 6.28, 6, endpoint=False)]; ball(x, y, k * 0.3, k * 0.3, 0.165, 0.03)
+    deity(0.755, y0 + 0.56, 0.24, 0.115, 2, 1, True, glow=False)
+    rope([(0.42 + 0.075 * np.cos(a), y0 + 0.94 + 0.075 * np.sin(a)) for a in np.linspace(-2.2, 3.4, 9)] + [(0.45, y0 + 0.8), (0.5, y0 + 0.74)], [0.026] * 7 + [0.034, 0.036, 0.03, 0.02], 0.1, 0.075, scale=0.01)
+    rope([(0.2, y0 + 0.86), (0.24, y0 + 0.98), (0.19, y0 + 1.09)], [0.035, 0.045, 0.04], 0.11, 0.075); ball(0.2, y0 + 1.15, 0.036, 0.045, 0.14, 0.07); [leaf(0.2, y0 + 1.17, 0.09, 0.02, np.pi / 2 + t, 0.11, 0.05) for t in (-0.9, -0.45, 0, 0.45, 0.9)]; rope([(0.2, y0 + 1.07), (0.29, y0 + 1.03), (0.33, y0 + 1.1)], [0.022, 0.019, 0.014], 0.13, 0.05); rope([(0.22, y0 + 0.88), (0.31, y0 + 0.86), (0.36, y0 + 0.8)], [0.04, 0.03, 0.012], 0.1, 0.065, scale=0.008)
+    # Garuda at the crown, wings spread, serpents in his grip
+    g = y0 + 0.93
+    for i in range(7): a = 0.22 + i * 0.15; leaf(0.05, g + 0.17, 0.37 - i * 0.025, 0.036, a, 0.14 + i * 0.004, 0.06); 
+    for i in range(6): leaf(0.055, g + 0.165, 0.2, 0.03, 0.22 + i * 0.19, 0.185, 0.045)
+    ball(0, g + 0.1, 0.098, 0.15, 0.12, 0.17, 0, False); [ball(s * 0.05, g + 0.17, 0.05, 0.048, 0.24, 0.06, 0, False) for s in (-1, 1)]; ball(0, g + 0.305, 0.086, 0.1, 0.17, 0.16, 0, False); [ball(s * 0.034, g + 0.325, 0.021, 0.013, 0.3, 0.025, 0, False) for s in (-1, 1)]; rope([(0, g + 0.33), (0, g + 0.275)], [0.013, 0.02], 0.315, 0.05, False); ball(0, g + 0.25, 0.028, 0.01, 0.29, 0.03, 0, False); [leaf(0, g + 0.36, 0.13 - 0.05 * abs(t), 0.027, np.pi / 2 + t * 0.7, 0.2, 0.09, False) for t in (-1.2, -0.6, 0, 0.6, 1.2)]
+    for t in np.linspace(-1, 1, 11): ball(t * 0.075, g + 0.225 - 0.035 * (1 - t * t), 0.009, 0.009, 0.285, 0.02, 0, False)
+    rope([(0.06, g + 0.02), (0.15, g - 0.02), (0.2, g + 0.02)], [0.036, 0.028, 0.02], 0.13, 0.08); [leaf(0, g + 0.02, 0.11, 0.022, -np.pi / 2 + t, 0.14, 0.06, False) for t in (-0.7, -0.35, 0, 0.35, 0.7)]
+    # ---- on the brick walls: inscription plates and small shrines
+    pl = lambda x, y: np.maximum(np.abs(x - 1.5) / 0.215, np.where(y > 2.05, np.hypot((x - 1.5) / 0.215, (y - 2.05) / 0.17), 0)); lines = lambda x, y: 0.005 * (np.abs(P(y, 0.034)) < 0.27) * (np.sin(x * 310 + np.floor(y / 0.034) * 2.3) + np.sin(x * 187 + np.floor(y / 0.034) * 5.1) > -0.35)
+    put(1.26, 1.74, 1.56, 2.24, lambda x, y: (lambda e: where((e < 1) & (y > 1.6), 0.022 + 0.018 * (e > 0.9) + lines(x, y) * (e < 0.85) * (y > 1.65)))(pl(x, y))); put(1.24, 1.76, 1.555, 1.605, lambda x, y: where(np.abs(x - 1.5) < 0.245, 0.05 + 0.012 * dome(P(x, 0.04) / 0.5)))
+    put(1.3, 1.7, 0.62, 0.86, lambda x, y: where(np.abs(x - 1.5) < 0.12 + 0.05 * np.abs(P(y - 0.62, 0.24)) * 2, 0.07 + 0.03 * (np.abs(P(y - 0.62, 0.06)) > 0.3))); deity(1.5, 0.86, 0.4, 0.06, 3, 1, True); [leaf(1.5, 1.2, 0.17 - 0.05 * abs(t), 0.03, np.pi / 2 + t * 0.8, 0.05, 0.05) for t in (-1.4, -0.7, 0, 0.7, 1.4)]
+    keep = Z > -0.5; keep = gaussian_filter(keep.astype(float), 1.2) > 0.5; keep &= Z > -0.5; Z = np.where(keep, Z, 0.0); soft = gaussian_filter(Z, 1.0); ham = smoothnoise(H, W, (170, 150), 4, 3); big = smoothnoise(H, W, (9, 8), 6, 4)
+    a1, a2, a3 = (gaussian_filter(Z, s) for s in (3, 9, 26)); occ = clip(1 - 34 * (a1 - Z).clip(0) - 13 * (a2 - Z).clip(0) - 5 * (a3 - Z).clip(0), 0.0, 1); edge = clip((Z - a1) * 60)
+    hi, mid, low = srgb_v("#f6cd72"), srgb_v("#c98a32"), srgb_v("#2a170b"); t = clip(occ ** 1.5 * (0.6 + 0.5 * big))[..., None]; Cc = np.where(t < 0.55, low + (mid - low) * (t / 0.55) ** 1.3, mid + (hi - mid) * ((t - 0.55) / 0.45) ** 1.5); Cc = Cc + edge[..., None] * (hi - Cc) * 0.6; pat = clip((big - 0.58) * 4) * (1 - occ) * 0.8; Cc = Cc * (1 - pat[..., None]) + srgb_v("#4c5a3c") * pat[..., None]
+    out(Cc, "gate_d", 86); full = soft + 0.0016 * ham; out(normals(full, 1 / q), "gate_n", 86)
+    step = 3; z = gaussian_filter(Z, 1.3)[::step, ::step]; k = keep[::step, ::step]; h, w = z.shape; XX, YY = np.meshgrid(xs[::step], ys[::step]); lean = np.where((YY > y0) & (np.abs(XX) < 1.2), (YY - y0) * 0.1, 0); V = np.stack([XX, YY, z + lean], -1).reshape(-1, 3).astype(np.float32); I = np.arange(h * w).reshape(h, w); a, b, c, d = I[:-1, :-1], I[:-1, 1:], I[1:, :-1], I[1:, 1:]; F = np.concatenate([np.stack([a, c, b], -1).reshape(-1, 3), np.stack([b, c, d], -1).reshape(-1, 3)]); F = F[k.reshape(-1)[F].all(1)]
+    u, inv = np.unique(F, return_inverse=True); V = V[u]; F = inv.reshape(F.shape); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = e[:, 0].astype(np.int64) * len(V) + e[:, 1]; rev = e[:, 1].astype(np.int64) * len(V) + e[:, 0]; B = e[~np.isin(key, rev)]; back = V.copy(); back[:, 2] = -0.02; n0 = len(V); F = np.concatenate([F, np.stack([B[:, 0], B[:, 0] + n0, B[:, 1]], -1), np.stack([B[:, 1], B[:, 0] + n0, B[:, 1] + n0], -1)]); V = np.concatenate([V, back]); u, inv = np.unique(F, return_inverse=True); V = V[u]; F = inv.reshape(F.shape)
+    save(f"{MO}/gate.glb", dict(gate=(V, np.tile(np.array([0, 0, 1], np.float32), (len(V), 1)), np.ones((len(V), 3)), F))); print("gate size", W / q, H / q)
 for n in only: globals()[n]()

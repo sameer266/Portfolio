@@ -1,5 +1,5 @@
 """Small sculpting kit: signed-distance shapes -> smooth painted meshes (.glb)."""
-import json, struct, numpy as np
+import json, os, struct, numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 from skimage.measure import marching_cubes
 
@@ -35,11 +35,15 @@ class Sculpt:
         for f, _, k, _ in self.parts: v = f(P); d = v if d is None else smin(d, v, k) if k > 0 else smax(d, -v, -k)
         return d
     def mesh(self, lo, hi, step, paint=None, ao=0.03, bump=None):
-        lo, hi = np.array(lo, float), np.array(hi, float); n = np.ceil((hi - lo) / step).astype(int) + 1
-        D = np.empty(n, np.float32); ys, zs = [lo[i] + np.arange(n[i]) * step for i in (1, 2)]; Y, Z = np.meshgrid(ys, zs, indexing="ij")
-        for i in range(0, n[0], 24):
-            xs = lo[0] + np.arange(i, min(i + 24, n[0])) * step; P = np.stack([np.broadcast_to(xs[:, None, None], (len(xs),) + Y.shape), np.broadcast_to(Y, (len(xs),) + Y.shape), np.broadcast_to(Z, (len(xs),) + Y.shape)], -1).astype(np.float32)
-            v = self.field(P); D[i:i + len(xs)] = v + bump(P) if bump else v
+        step *= float(os.environ.get("DRAFT", 1)); lo, hi = np.array(lo, float), np.array(hi, float); n = np.ceil((hi - lo) / step).astype(int) + 1
+        D = np.empty(n, np.float32); ys, zs = [lo[i] + np.arange(n[i]) * step for i in (1, 2)]
+        B = 12; xs = lo[0] + np.arange(n[0]) * step; ax = (xs, ys, zs); bn = [int(np.ceil(k / B)) for k in n]; mid = [np.array([q[i * B:(i + 1) * B].mean() for i in range(m)]) for q, m in zip(ax, bn)]
+        M = np.stack(np.meshgrid(*mid, indexing="ij"), -1).astype(np.float32); c = self.field(M); reach = step * B * 0.87 * 1.7 + 0.012; D[:] = np.repeat(np.repeat(np.repeat(c, B, 0), B, 1), B, 2)[:n[0], :n[1], :n[2]]          # empty and solid blocks keep one coarse value
+        todo = np.argwhere(np.abs(c) < reach)
+        for k in range(0, len(todo), 160):
+            t = todo[k:k + 160]; sl = [tuple(slice(i * B, min((i + 1) * B, m)) for i, m in zip(q, n)) for q in t]; pts = [np.stack(np.meshgrid(*[u[w] for u, w in zip(ax, q)], indexing="ij"), -1).astype(np.float32) for q in sl]; P = np.concatenate([q.reshape(-1, 3) for q in pts])
+            v = self.field(P); v = v + bump(P) if bump else v; o = 0
+            for q, w in zip(pts, sl): m = q[..., 0].size; D[w] = v[o:o + m].reshape(q.shape[:3]); o += m
         D[0] = D[-1] = np.maximum(D[0], step); D[:, 0] = np.maximum(D[:, 0], step); D[:, -1] = np.maximum(D[:, -1], step); D[:, :, 0] = np.maximum(D[:, :, 0], step); D[:, :, -1] = np.maximum(D[:, :, -1], step)
         v, f, _, _ = marching_cubes(D, 0.0, spacing=(step,) * 3); g = np.stack(np.gradient(gaussian_filter(D, 0.6), step), -1)
         at = lambda A, q: np.stack([map_coordinates(A[..., c], q, order=1, mode="nearest") for c in range(A.shape[-1])], -1) if A.ndim == 4 else map_coordinates(A, q, order=1, mode="nearest")

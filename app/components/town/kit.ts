@@ -1,12 +1,12 @@
 // Newar building kit. Metres, y up. Every builder draws in local space with the facade at z = 0, facing +z.
 import * as THREE from "three"
 
-export type Mat = "brick" | "oldbrick" | "dachi" | "carve" | "lattice" | "wood" | "planks" | "tile" | "paving" | "stone" | "rock" | "plaster" | "brass" | "glow" | "cloth" | "red" | "white" | "ochre"
+export type Mat = "brick" | "oldbrick" | "dachi" | "carve" | "lattice" | "wood" | "planks" | "tile" | "paving" | "stone" | "granite" | "rock" | "plaster" | "brass" | "gold" | "glaze" | "glow" | "cloth" | "red" | "white" | "ochre"
 export type V3 = [number, number, number]
 type Buf = { p: number[]; n: number[]; u: number[]; c: number[] }
 
 // metres covered by one copy of each texture
-const TILE: Partial<Record<Mat, number>> = { brick: 1.0, oldbrick: 1.25, dachi: 1.05, wood: 0.9, planks: 1.6, paving: 1.68, stone: 3, rock: 1.8, plaster: 2, carve: 1.1, lattice: 0.62 }
+const TILE: Partial<Record<Mat, number>> = { brick: 1.0, oldbrick: 1.25, dachi: 1.05, glaze: 0.8, wood: 0.9, planks: 1.6, paving: 1.68, stone: 3, rock: 1.8, plaster: 2, carve: 1.1, lattice: 0.62 }
 // rows of the carved texture, bottom to top
 export const BAND = { niches: [0.012, 0.24], rope: [0.262, 0.488], vine: [0.512, 0.738], petals: [0.765, 0.985] } as const
 export type Band = keyof typeof BAND
@@ -56,7 +56,7 @@ export class Batch {
   }
   geo(mat: Mat, g: THREE.BufferGeometry, x = 0, y = 0, z = 0, ry = 0, s: V3 | number = 1, rx = 0, rz = 0) {
     const e = g.index ? g.toNonIndexed() : g, M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")), typeof s === "number" ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s)).premultiply(this.m); NM.getNormalMatrix(M)
-    const p = e.attributes.position, n = e.attributes.normal, u = e.attributes.uv, o = this.get(mat); for (let i = 0; i < p.count; i++) { A.fromBufferAttribute(p, i).applyMatrix4(M); B.fromBufferAttribute(n, i).applyMatrix3(NM).normalize(); o.p.push(A.x, A.y, A.z); o.n.push(B.x, B.y, B.z); o.u.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0); o.c.push(...this.tint) }
+    const p = e.attributes.position, n = e.attributes.normal, u = e.attributes.uv, k = e.attributes.color, o = this.get(mat); for (let i = 0; i < p.count; i++) { A.fromBufferAttribute(p, i).applyMatrix4(M); B.fromBufferAttribute(n, i).applyMatrix3(NM).normalize(); o.p.push(A.x, A.y, A.z); o.n.push(B.x, B.y, B.z); o.u.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0); if (k) o.c.push(k.getX(i) * this.tint[0], k.getY(i) * this.tint[1], k.getZ(i) * this.tint[2]); else o.c.push(...this.tint) }
   }
   build(mats: Record<Mat, THREE.Material>, parent: THREE.Object3D) {
     // one mesh per material and 22 m block, so blocks off screen are skipped and near ones are drawn first
@@ -119,7 +119,7 @@ export function doorway(b: Batch, w = 0.95, h = 1.85, open = false) {
 }
 /** turned and carved post with a bracket capital, for arcades */
 export function post(b: Batch, h = 2.1, r = 0.095) {
-  b.box("stone", -r * 1.7, r * 1.7, 0, 0.14, -r * 1.7, r * 1.7); b.lathe("wood", [[r * 1.25, 0.14], [r * 1.25, 0.4], [r * 0.95, 0.44], [r * 1.1, 0.5], [r * 0.85, 0.56], [r * 0.82, h * 0.52]], 4, 0, 0, 0, true)
+  b.box("stone", -r * 1.7, r * 1.7, 0, 0.14, -r * 1.7, r * 1.7); const t0 = b.tint; b.tint = [2.3, 2.1, 1.9]; b.lathe("wood", [[r * 1.25, 0.14], [r * 1.25, 0.4], [r * 0.95, 0.44], [r * 1.1, 0.5], [r * 0.85, 0.56], [r * 0.82, h * 0.52]], 4, 0, 0, 0, true); b.tint = t0
   const c = (y0: number, y1: number, q: number, band: Band) => b.frieze(band, -q, q, y0, y1, -q, q, true); c(h * 0.52, h * 0.6, r * 1.12, "rope"); c(h * 0.6, h * 0.74, r * 0.98, "vine"); c(h * 0.74, h * 0.8, r * 1.2, "petals"); c(h * 0.8, h - 0.17, r * 0.95, "niches")
   b.frieze("vine", -0.52, 0.52, h - 0.17, h, -r, r, true); b.frieze("petals", -0.3, 0.3, h - 0.27, h - 0.17, -r * 0.9, r * 0.9, true)
 }
@@ -168,7 +168,7 @@ export type House = { w: number; d?: number; floors?: number; shop?: boolean; br
 export function house(b: Batch, s: Stamps, o: Openings, h: House) {
   const { w } = h, d = h.d ?? 6, floors = h.floors ?? 4, bm = h.brick ?? "brick", pl = h.plinth ?? 0.32; const t0 = b.tint; b.tint = h.tint ?? [rnd(0.86, 1.12), rnd(0.82, 1.02), rnd(0.8, 1.0)]; const x = w / 2, keep: V3 = b.tint
   const wood = (f: () => void) => { b.tint = [1, 1, 1]; f(); b.tint = keep }
-  let y = pl; const H = [2.45, 2.35, 2.45, 2.05]; wood(() => { b.box("stone", -x - 0.12, x + 0.12, -0.3, pl - 0.06, -d, 0.62, "yz", [0.7, 1]); b.box("paving", -x - 0.16, x + 0.16, pl - 0.06, pl, -d, 0.68, "yz") })
+  const grow = h.lod ? 1 : rnd(0.95, 1.07), attic = !h.lod && !h.plan && !h.double && !h.blank && floors > 3 && rnd() > 0.45; let y = pl; const H = [2.45, 2.35, 2.45, 2.05].map((q) => q * grow); wood(() => { b.box("stone", -x - 0.12, x + 0.12, -0.3, pl - 0.06, -d, 0.62, "yz", [0.7, 1]); b.box("paving", -x - 0.16, x + 0.16, pl - 0.06, pl, -d, 0.68, "yz") })
   for (let i = 0; i < floors; i++) {
     const fh = H[Math.min(i, 3)], top = i === floors - 1, sh: [number, number] = i ? [0.98, top ? 0.62 : 0.9] : [0.72, 0.95]
     if (!i && h.shop) { // open arcade on the ground floor
@@ -176,6 +176,7 @@ export function house(b: Batch, s: Stamps, o: Openings, h: House) {
     } else { b.box(bm, -x, x, y, y + fh, -d, 0, "yY", sh); if (!i && !h.lod && !h.blank) wood(() => { const q = rnd() > 0.5 ? 1 : -1, c = w > 4.4 ? q * w * 0.2 : 0; o.door.at(b, c, y, 0); if (w > 4.4) { o.small.at(b, -c - 0.1, y + 1.05, 0); if (w > 7) o.small.at(b, -c * 1.9, y + 1.05, 0) } }) }
     if (h.back && i) wood(() => { b.push(0, 0, -d, Math.PI); for (const k of [-1, 0, 1]) (i === 2 && !k ? o.san3 : o.tiki).at(b, k * w * 0.31, y + 0.7, 0); b.pop() })
     if (h.lod) wood(() => { const n = Math.max(2, Math.round(w / 1.9)); for (const [px, pz, ry, len] of [[0, 0, 0, w], [0, -d, Math.PI, w], [x, -d / 2, Math.PI / 2, d], [-x, -d / 2, -Math.PI / 2, d]] as const) { b.push(px, 0, pz, ry); for (let k = 0; k < n; k++) { const c = -len / 2 + (len * (k + 0.5)) / n, ww = rnd(0.3, 0.42), y0 = y + 0.75; b.box("carve", c - ww - 0.13, c + ww + 0.13, y0 - 0.12, y0 + 1.12, 0, 0.09, "zxyX", [0.7, 0.7]); b.quad("glow", [c - ww, y0, 0.1], [c + ww, y0, 0.1], [c + ww, y0 + 0.95, 0.1], [c - ww, y0 + 0.95, 0.1], [0, 0, 1, 0, 1, 1, 0, 1]) } b.pop() } })
+    else if (i && top && attic) wood(() => gallery(b, w, y, fh))
     else if (i) wood(() => { const p = h.plan?.[i - 1] ?? (i === floors - 1 && floors > 3 ? pickOne(["t.t", "s.t.s", "ttt"]) : i === 2 ? (w > 6.5 ? "t5t" : "t3t") : pickOne(["t.t", "t.t.t", "sts"])), n = p.length, narrow = w < 5.2, chars = narrow && n > 3 ? p.slice(0, 3) : p
       ;[...chars].forEach((ch, k) => { const c = -x + (w * (k + 0.5)) / chars.length; if (ch === "t") o.tiki.at(b, c, y + 0.72, 0); if (ch === "s") o.small.at(b, c, y + 0.95, 0); if (ch === "3") o.san3.at(b, c, y + 0.74, 0); if (ch === "5") o.san5.at(b, c, y + 0.74, 0); if (ch === "p") o.peacock?.at(b, c, y + 0.42, 0) }) })
     y += fh
@@ -183,8 +184,14 @@ export function house(b: Batch, s: Stamps, o: Openings, h: House) {
   }
   let r = 0; wood(() => {
     if (h.double) { slopeSkirt(b, s, w, d, y - 0.2, h.valance ?? null); const y2 = y + 0.55; b.box("carve", -x + 0.5, x - 0.5, y - 0.1, y2 + 0.95, -d + 0.5, -0.5, "yYz"); for (let c = -x + 0.95; c < x - 0.6; c += 0.98) pane(b, c - 0.4, c + 0.4, y + 0.35, y2 + 0.85, -0.46); for (let c = -x + 0.46; c < x - 0.4; c += 0.98) b.jamb("vine", c - 0.06, c + 0.06, y + 0.2, y2 + 0.95, -0.5, -0.38); b.push(0, 0, -0.5); r = gable(b, s, w - 1, d - 1, y2 + 0.95, { over: 1.0, valance: h.valance }); b.pop() }
-    else r = gable(b, s, w, d, y, { over: h.over ?? 1.0, lod: h.lod, valance: h.valance, side: h.lod ? 0.2 : 0.3 })
+    else r = gable(b, s, w, d, y, { over: h.over ?? (attic ? 1.25 : rnd(0.95, 1.12)), pitch: h.lod ? undefined : rnd(0.48, 0.58), lod: h.lod, valance: h.valance, side: h.lod ? 0.2 : 0.3 })
   }); b.tint = t0; return r
+}
+/** the timber gallery under the eaves: a long band of lattice leaning out on brackets */
+function gallery(b: Batch, w: number, y: number, fh: number) {
+  const x = w / 2 - 0.12, y0 = y + 0.42, y1 = y + fh - 0.34, d = 0.3, n = Math.max(3, Math.round((2 * x) / 0.86)), c = (2 * x) / n, t = TILE.lattice!; b.frieze("niches", -x, x, y0 - 0.24, y0, 0, d + 0.02); b.frieze("rope", -x - 0.05, x + 0.05, y0, y0 + 0.08, 0, d + 0.07); b.frieze("vine", -x, x, y1 - 0.16, y1, 0, d + 0.02); b.frieze("petals", -x - 0.06, x + 0.06, y1, y1 + 0.1, 0, d + 0.1); b.box("wood", -x, x, y0 + 0.08, y1, 0, 0.03, "z", [0.3, 0.3])
+  for (let i = 0; i < n; i++) { const a = -x + i * c, e = a + c, ya = y0 + 0.36; b.quad("carve", [a, y0 + 0.08, d], [e, y0 + 0.08, d], [e, ya, d], [a, ya, d], [i * 0.37, 0.512, i * 0.37 + 0.6, 0.512, i * 0.37 + 0.6, 0.738, i * 0.37, 0.738]); b.quad("lattice", [a, ya, d - 0.03], [e, ya, d - 0.03], [e, y1 - 0.16, d - 0.03], [a, y1 - 0.16, d - 0.03], [a / t, ya / t, e / t, ya / t, e / t, y1 / t, a / t, y1 / t]); b.quad("glow", [a, ya, d - 0.14], [e, ya, d - 0.14], [e, y1 - 0.16, d - 0.14], [a, y1 - 0.16, d - 0.14], [0, 0, 1, 0, 1, 1, 0, 1]) }
+  for (let i = 0; i <= n; i++) { const p = -x + i * c; b.jamb("rope", p - 0.05, p + 0.05, y0 + 0.08, y1 - 0.16, 0, d + 0.035); b.push(p, y0 - 0.24, 0.02, 0, 1, -0.78); b.jamb("vine", -0.045, 0.045, -0.36, 0.02, -0.02, 0.06); b.pop() }
 }
 /** lower roof of a two-roofed palace wing: just the front and back skirts */
 function slopeSkirt(b: Batch, s: Stamps, w: number, d: number, y: number, v: Mat | null) { const o = 1.05, k = 0.55, x0 = -w / 2 - 0.3, x1 = w / 2 + 0.3, ye = y - o * k, yt = y + 0.62 * k; slope(b, [x0, ye, o], [x1, ye, o], [x1, yt, -0.62], [x0, yt, -0.62]); slope(b, [x1, ye, -d - o], [x0, ye, -d - o], [x0, yt, -d + 0.62], [x1, yt, -d + 0.62], { lod: true }); b.quad("planks", [x1, ye - 0.07, o], [x0, ye - 0.07, o], [x0, yt - 0.07, -0.62], [x1, yt - 0.07, -0.62], [0, 0, w / 1.6, 0, w / 1.6, 1, 0, 1], [0.5, 0.5, 0.25, 0.25]); b.frieze("rope", x0, x1, ye - 0.14, ye - 0.05, o - 0.08, o - 0.02); if (v) valance(b, v, x0, x1, ye - 0.14, o - 0.01); const n = Math.round(w / 1.6); for (let i = 0; i <= n; i++) strutAt(b, s, -w / 2 + 0.1 + ((w - 0.2) * i) / n, ye, o * 0.8, 0) }
@@ -195,7 +202,7 @@ export function hip(b: Batch, s: Stamps, half: number, inner: number, y: number,
   for (let q = 0; q < 4; q++) {
     b.push(0, 0, 0, (q * Math.PI) / 2); const up = 0.05 * half * 0.6
     slope(b, [-half, y, half], [half, y, half], [inner, y + rise, inner], [-inner, y + rise, inner], { sag: rise * 0.05 })
-    b.quad("planks", [half, y - 0.08, half], [-half, y - 0.08, half], [-inner, y + rise - 0.1, inner], [inner, y + rise - 0.1, inner], [0, 0, half / 0.8, 0, half / 1.2, 3, 0.3, 3], [0.6, 0.6, 0.22, 0.22])
+    b.quad("planks", [half, y - 0.08, half], [-half, y - 0.08, half], [-inner, y + rise - 0.1, inner], [inner, y + rise - 0.1, inner], [0, 0, half / 0.8, 0, half / 1.2, 3, 0.3, 3], [0.95, 0.95, 0.4, 0.4])
     b.frieze("vine", -half, half, y - 0.2, y - 0.05, half - 0.1, half - 0.02); if (o.valance) valance(b, o.valance, -half, half, y - 0.19, half - 0.01, 0.24)
     caps(b, s, [half + 0.02, y + 0.05, half + 0.02], [inner, y + rise + 0.03, inner], 1.15)
     const out = half - o.wall, pitch = Math.atan2(rise, half - inner); for (let x = -o.wall; x <= o.wall + 0.01; x += (2 * o.wall) / Math.max(4, Math.round(o.wall / 0.24))) s.rafter.at(b, x, y - 0.13 + (out / 2) * Math.tan(pitch), o.wall + out / 2, 0, [1.1, 1.2, out / Math.cos(pitch)], pitch)
@@ -204,6 +211,30 @@ export function hip(b: Batch, s: Stamps, half: number, inner: number, y: number,
   }
 }
 export type Tier = { roof: number; wall: number; y: number; rise: number; struts: number }
+/** Nyatapola: five terraces, five roofs, about thirty metres to the tip. Returns where the guardians stand. */
+export const NYA = { stair: 2.3, foot: 11.7, core: 5.1, levels: [[9.2, 1.2], [8.15, 1.85], [7.1, 1.8], [6.1, 1.75], [5.1, 1.7]] as [number, number][] }
+export function nyatapola(b: Batch, s: Stamps, o: Openings) {
+  const { stair: st, foot, core, levels } = NYA, total = levels.reduce((a, l) => a + l[1], 0), k = total / (foot - core), stands: { x: number; y: number; z: number }[] = []; let y = 0
+  levels.forEach(([h, t], i) => {
+    b.tint = [1.02, 0.9, 0.84]; b.box("dachi", -h, h, y - (y ? 0 : 0.3), y + t - 0.17, -h, h, "y", [0.74, 1]); b.box("dachi", -h - 0.05, h + 0.05, y + t - 0.17, y + t - 0.09, -h - 0.05, h + 0.05, "y", [0.8, 0.9]); b.tint = [1, 1, 1]; b.box("stone", -h - 0.09, h + 0.09, y + t - 0.09, y + t, -h - 0.09, h + 0.09, "y"); b.box("stone", -h - 0.06, h + 0.06, y - 0.02, y + 0.14, -h - 0.06, h + 0.06, "yY", [0.7, 0.9]); b.box("paving", -h, h, y + t - 0.01, y + t + 0.004, -h, h, "yxXzZ")
+    const top = y + t, w = [1.95, 1.5, 1.42, 1.42, 1.42][i], zf = foot - top / k + 0.28, z0 = h - 0.35 // carved stone pedestals step up beside the stairs
+    for (const q of [-1, 1]) {
+      const c = q * (st / 2 + 0.03 + w / 2), a = c - w / 2, e = c + w / 2, lo = i ? top - levels[i][1] - 0.4 : -0.1; b.box("stone", a, e, lo, top - 0.1, z0, zf, "yz", [0.72, 1]); b.box("stone", a - 0.06, e + 0.06, top - 0.1, top + 0.03, z0, zf + 0.07, "yz"); b.box("stone", a - 0.035, e + 0.035, top - 0.2, top - 0.1, z0, zf + 0.04, "yz", [0.7, 0.8]); b.box("stone", a - 0.05, e + 0.05, top - t + 0.02, top - t + 0.24, z0, zf + 0.06, "yz", [0.75, 0.95])
+      if (t > 1.3) { b.box("stone", a + 0.14, e - 0.14, top - t + 0.42, top - 0.36, zf, zf + 0.035, "z", [0.8, 1]); b.box("stone", a + 0.26, e - 0.26, top - t + 0.54, top - 0.48, zf + 0.035, zf + 0.06, "z", [0.85, 1.05]) } if (q > 0) stands.push({ x: Math.abs(c), y: top + 0.03, z: [10.05, 8.2, 7.38, 5.98, 4.72][i] })
+    } y = top })
+  const n = 42, run = (foot - core) / n, rise = total / n; for (let i = 0; i < n; i++) { const yy = rise * (i + 1), z = foot - run * i; b.box("stone", -st / 2, st / 2, Math.max(-0.1, yy - 2.3), yy - 0.045, z - run - 0.3, z, "yz", [0.6, rnd(0.86, 0.98)]); b.box("stone", -st / 2 - 0.02, st / 2 + 0.02, yy - 0.045, yy, z - run - 0.02, z + 0.025, "yz", [0.95, rnd(0.95, 1.1)]) }
+  // ground floor: a brick cella inside an open arcade
+  const F = total, a = 4.05, c = 2.9, cor = F + 2.72; b.tint = [1.12, 0.74, 0.66]; b.box("dachi", -c, c, F, cor + 0.4, -c, c, "yY", [0.75, 0.5]); b.box("dachi", -a + 0.12, a - 0.12, cor, 14.9, -a + 0.12, a - 0.12, "Y", [0.95, 0.55]); b.tint = [1, 1, 1]
+  for (let q = 0; q < 4; q++) {
+    b.push(0, 0, 0, (q * Math.PI) / 2); b.push(0, F, c); o.door.at(b, 0, 0, 0, 0, 1.12); for (const j of [-1, 1]) o.tiki.at(b, j * c * 0.64, 0.75, 0, 0, 0.92); b.pop(); for (let i = 0; i < 5; i++) o.post.at(b, -a + (2 * a * i) / 5, F, a, 0, [1.2, 2.2 / 2.1, 1.2])
+    b.frieze("vine", -a - 0.18, a + 0.18, F + 2.2, F + 2.48, a - 0.16, a + 0.16, true); b.frieze("rope", -a - 0.24, a + 0.24, F + 2.48, F + 2.57, a - 0.2, a + 0.2, true); b.frieze("petals", -a - 0.32, a + 0.32, F + 2.57, cor, a - 0.2, a + 0.28, true); b.frieze("niches", -a - 0.05, a + 0.05, cor, cor + 0.4, a - 0.2, a + 0.08)
+    for (let j = -2; j <= 2; j++) o.small.at(b, j * 1.42, cor + 0.85, a - 0.12, 0, j ? 1.05 : 1.45); b.pop() }
+  const tiers: Tier[] = [{ roof: 7.0, wall: a, y: 14.0, rise: 2.65, struts: 6 }, { roof: 5.55, wall: 3.1, y: 18.4, rise: 2.15, struts: 5 }, { roof: 4.3, wall: 2.3, y: 21.75, rise: 1.75, struts: 4 }, { roof: 3.25, wall: 1.6, y: 24.5, rise: 1.45, struts: 3 }, { roof: 2.3, wall: 1.0, y: 26.75, rise: 1.5, struts: 2 }]
+  tiers.forEach((t, i) => { const nx = tiers[i + 1]; hip(b, s, t.roof, nx ? nx.wall : 0.16, t.y, t.rise, { wall: t.wall, struts: t.struts }); if (!nx) return; const y0 = t.y + t.rise - 0.2, w = nx.wall, gap = nx.y - y0; b.tint = [1.12, 0.74, 0.66]; b.box("dachi", -w, w, y0, nx.y + 0.75, -w, w, "yY", [0.95, 0.4]); b.tint = [1, 1, 1]
+    for (let q = 0; q < 4; q++) { b.push(0, 0, 0, (q * Math.PI) / 2); b.frieze("petals", -w - 0.12, w + 0.12, y0 + 0.04, y0 + 0.2, w - 0.1, w + 0.12); b.frieze("rope", -w - 0.07, w + 0.07, y0 + 0.2, y0 + 0.28, w - 0.1, w + 0.08); b.frieze("niches", -w - 0.03, w + 0.03, y0 + 0.28, y0 + 0.28 + Math.min(0.36, gap * 0.2), w - 0.1, w + 0.05); const m = w > 2 ? 3 : w > 1.3 ? 2 : 1; for (let j = 0; j < m; j++) o.small.at(b, (j - (m - 1) / 2) * w * 0.6, y0 + 0.86, w, 0, 0.85); b.pop() } })
+  const L = tiers[4], ty = L.y + L.rise; b.lathe("stone", [[0.42, -0.3], [0.44, -0.12], [0.3, -0.06], [0.32, 0.02]], 4, 0, ty, 0, true); b.push(0, ty, 0, 0, 1.18); b.lathe("gold", [[0.3, 0], [0.33, 0.06], [0.19, 0.14], [0.24, 0.24], [0.37, 0.44], [0.32, 0.64], [0.15, 0.78], [0.22, 0.86], [0.11, 0.95], [0.15, 1.05], [0.06, 1.18], [0.08, 1.27], [0.035, 1.4], [0.012, 1.72]], 24); b.pop()
+  return { top: ty + 2, floor: total, stands }
+}
 /** Tiered temple. levels: brick terraces from the ground up as [half width, height] */
 export function pagoda(b: Batch, s: Stamps, o: Openings, levels: [number, number][], core: number, tiers: Tier[], opts: { valance?: Mat; stairs?: number; arcade?: boolean } = {}) {
   let y = 0; const st = opts.stairs ?? 2.4, foot = levels[0][0], total = levels.reduce((a, l) => a + l[1], 0)

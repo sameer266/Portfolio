@@ -1,14 +1,16 @@
 // Every word shown in the town. Facts come from the existing portfolio.
 export type Link = { label: string; href: string; download?: boolean }
-export type Card = { id: string; kicker: string; title: string; text: string; list?: [string, string][]; tags?: string[]; links?: Link[]; note?: string }
-export type Chapter = { id: string; nav: string; title: string; nepali: string; text: string; hint?: string }
+export type Card = { id: string; kicker: string; title: string; text: string; list?: [string, string][]; tags?: string[]; links?: Link[]; note?: string; /** can be turned to see every side */ turn?: boolean }
+export type Chapter = { id: string; nav: string; title: string; nepali: string; text: string; /** told once the lamps are lit */ night?: string; hint?: string }
 
 export const CHAPTERS: Chapter[] = [
-  { id: "arrival", nav: "Arrival", title: "Sameer Baiju", nepali: "नमस्ते", text: "I’m a software developer in the Kathmandu Valley. This is an autumn morning in a town like the ones around me. Walk in, and I’ll show you what I build.", hint: "Scroll, swipe or use the arrow keys to walk" },
-  { id: "courtyard", nav: "Courtyard", title: "The Courtyard", nepali: "चोक", text: "In a Newar house, the street gets the front door and friends get the courtyard. So here is the part a résumé leaves out: how I think, and what I care about.", hint: "Touch the brass marks to look closer" },
-  { id: "workshop", nav: "Workshop", title: "The Workshop", nepali: "कारखाना", text: "Twelve things I have built, each cut into its own board. Bus seats, ward records, a school, a scanner. Take one down and turn it over.", hint: "Choose a board" },
-  { id: "temple", nav: "Temple Steps", title: "The Temple Steps", nepali: "देवल", text: "Nobody reaches the top in one stride. One step is my degree, one is the work I do every day, and I’m still climbing.", hint: "Read the two stones" },
-  { id: "lantern", nav: "Lantern", title: "The Lantern", nepali: "बत्ती", text: "Someone always leaves a light on in the square. If you have something worth building, or a system you’re worried about, come and tell me.", hint: "Touch the lamp to turn day into night" },
+  { id: "arrival", nav: "Arrival", title: "Sameer Baiju", nepali: "नमस्ते", text: "I’m a software developer in the Kathmandu Valley. The sun is going down, and the lamp in the square isn’t lit yet. Walk there with me. I’ll show you what I build on the way.", night: "I’m a software developer in the Kathmandu Valley. The lamps are lit and the square is quiet, which is a good time for a walk. Come in, and I’ll show you what I build.", hint: "Scroll to walk. Drag to look around, or up at the sky." },
+  { id: "gate", nav: "Golden Gate", title: "The Golden Gate", nepali: "लुं ध्वाखा", text: "We go in by the good door. Bhaktapur’s king gave it to his palace in 1753, and people have judged the palace by it ever since. Websites get the same treatment, so this is where I keep mine: the sites, apps and shops people walk into.", hint: "Touch the gate, then drag to turn it" },
+  { id: "chaitya", nav: "Chaitya", title: "The Chaitya", nepali: "चैत्य", text: "Slow down here; everyone does. Four Buddhas face the four directions, and people walk round them clockwise to clear their heads. When I have to choose, I walk round the same three questions.", hint: "Touch the chaitya, then drag to walk round it" },
+  { id: "courtyard", nav: "Courtyard", title: "The Courtyard", nepali: "चोक", text: "In a Newar house, the street gets the front door and friends get the courtyard. You’ve come this far, so here is the part a résumé leaves out: how I think, and what I care about.", hint: "Touch the brass marks to look closer" },
+  { id: "workshop", nav: "Workshop", title: "The Workshop", nepali: "कारखाना", text: "The potters are packing up, but the boards stay out. Twelve things I have built: bus seats, ward records, a school, a scanner. Take one down and have a look.", hint: "Choose a board" },
+  { id: "temple", nav: "Temple Steps", title: "The Temple Steps", nepali: "देवल", text: "Nobody reaches the top in one stride. Each terrace holds one part of what I know, with its own pair of guardians. The two stones below are my job and my degree. Climb up; the light won’t last.", hint: "Touch a guardian, then drag to turn it" },
+  { id: "lantern", nav: "Lantern", title: "The Lantern", nepali: "बत्ती", text: "Here it is, and the light is going. Somebody lights this lamp every evening so that whoever comes next can find the way. Tonight it can be you.", night: "Now the whole square can see. That’s the part of building things I like best. If you have something worth building, or a system you’re worried about, come and tell me.", hint: "Touch the lamp to light it" },
 ]
 
 const LIVE = "Visit the site", CODE = "See the code on GitHub"
@@ -36,19 +38,32 @@ export const CONTACT = {
 
 export const SKILLS: [string, string][] = [
   ["Backend and APIs", "Python, Django, FastAPI, Flask, Django REST Framework, REST APIs, GraphQL, WebSockets, Celery"],
-  ["Frontend and mobile", "React, Next.js, React Native, Flutter, TypeScript, Tailwind CSS, PWA"],
+  ["Frontend, mobile and Shopify", "React, Next.js, React Native, Flutter, TypeScript, Tailwind CSS, PWA, Shopify"],
   ["Architecture and DevOps", "System design, microservices, Docker, PostgreSQL, Redis, Linux, Nginx, AWS"],
   ["AI and machine learning", "LLMs, Hugging Face, LangChain, Scikit-Learn, Pandas, NumPy, TensorFlow"],
   ["Security and networks", "Penetration testing, Nmap, Burp Suite, Metasploit, Wireshark, network architecture"],
 ]
 
+/** the five levels of Nyatapola, bottom to top; skill = row in SKILLS, show = the four cut into the terrace */
+export const GUARDS: { id: string; pair: string; skill: number; show: string[]; text: string }[] = [
+  { id: "wrestlers", pair: "The wrestlers", skill: 0, show: ["Python", "Django", "FastAPI", "GraphQL"], text: "Jayamel and Phattu sit at the bottom and hold up everything above them. That is the server side of my work: nobody sees it, and everything rests on it." },
+  { id: "elephants", pair: "The elephants", skill: 2, show: ["System design", "Docker", "PostgreSQL", "AWS"], text: "Elephants carry weight without hurrying. This is how I plan a system, ship it and keep it standing." },
+  { id: "lions", pair: "The lions", skill: 1, show: ["React", "Next.js", "Flutter", "Shopify"], text: "The lions face the crowd. These are my tools for whatever people see and touch, from phone apps to online shops." },
+  { id: "griffins", pair: "The griffins", skill: 3, show: ["LLMs", "LangChain", "TensorFlow", "Pandas"], text: "Part lion, part bird, and still a surprise to meet. I use models where they make a real product better." },
+  { id: "goddesses", pair: "Baghini and Singhini", skill: 4, show: ["Penetration testing", "Burp Suite", "Nmap", "Wireshark"], text: "The tiger and lion goddesses are the last guard before the door, and the strongest. I test a system the way an attacker would, then close what I find." },
+]
+
 export const CARDS: Record<string, Card> = Object.fromEntries([
-  { id: "drive", kicker: "The chaitya", title: "What drives me", text: "People walk round a chaitya to clear their heads. When I need to decide something, I come back to these three.", list: [["Code quality", "Code the next person can read without asking me."], ["Problem solving", "Find the real problem before writing the answer."], ["Security first", "Think about the break-in while drawing the door."]] },
+  { id: "drive", kicker: "The chaitya", title: "What drives me", text: "The stone below is square, the dome is round, and the rings narrow until only one point is left. A good decision narrows the same way. These are the three things I check.", list: [["Code quality", "Code the next person can read without asking me."], ["Problem solving", "Find the real problem before writing the answer."], ["Security first", "Think about the break-in while drawing the door."]], turn: true },
   { id: "spout", kicker: "The water spout", title: "What I work with", text: "You see the water, not the channels behind the wall. Most of my work is the channels.", list: SKILLS.slice(0, 3) },
   { id: "peacock", kicker: "The peacock window", title: "AI and machine learning", text: "Up close it’s hundreds of small cuts. Step back and it’s a peacock. Models work a little like that, and I like putting them to use in real products.", tags: SKILLS[3][1].split(", ") },
   { id: "lakhey", kicker: "The Lakhey mask", title: "Security", text: "Lakhey is a demon, and he guards the town. I like the logic: to protect a system, learn to think like whoever would attack it.", tags: SKILLS[4][1].split(", ").map((s) => s[0].toUpperCase() + s.slice(1)), links: [TRYHACKME] },
   { id: "tulsi", kicker: "The tulsi plant", title: "How I work", text: "It gets a little water every morning, whether or not anyone is watching. Good systems need the same.", tags: ["Clean code", "Design patterns", "TDD", "Agile", "API design", "Performance optimization"] },
   { id: "dog", kicker: "The dog", title: "Asleep on duty", text: "He belongs to the whole square. Please don’t wake him before lunch." },
+  { id: "gate", kicker: "The Golden Gate", title: "Sites, apps and shops", text: "Hammered gilt copper, with the goddess Taleju over the door and Garuda above her. It has to look right from the square and still open every morning. So does a website.", tags: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Shopify"], turn: true },
+  { id: "palace", kicker: "Beside the gate", title: "The Palace of Fifty-five Windows", text: "Bhupatindra Malla, the king who built Nyatapola, gave Bhaktapur this palace front as well. The long row under the roof holds fifty-five carved windows, and here too you can count them. I like work that still holds up when somebody counts." },
+  { id: "temple", kicker: "Built in 1702", title: "Nyatapola", text: "Five roofs on five terraces, about thirty metres to the tip. Each pair of guardians is said to be stronger than the pair below. My skills are stacked on it the same way.", list: GUARDS.map((g, i): [string, string] => [`${i + 1}. ${SKILLS[g.skill][0]}`, g.pair]).reverse(), turn: true },
+  ...GUARDS.map((g, i): Card => ({ id: g.id, kicker: `Level ${["one", "two", "three", "four", "five"][i]}: ${g.pair[0].toLowerCase() === "t" ? "the" + g.pair.slice(3) : g.pair}`, title: SKILLS[g.skill][0], text: g.text, tags: SKILLS[g.skill][1].split(", ").map((s) => s[0].toUpperCase() + s.slice(1)), turn: true })),
   { id: "work", kicker: "Stone one, 2023 to now", title: "Software Developer, Kitwosd", text: "I work at Kitwosd, an IT service company. I build web applications there, from the database up to the screen people touch.", tags: ["Python", "Django", "React", "PostgreSQL", "System design"], links: [RESUME] },
   { id: "study", kicker: "Stone two, 2022 to 2026", title: "BCA, Tribhuvan University", text: "Bachelor in Computer Application. I studied and worked at the same time, so what I learned in class was often in use the same week.", links: [RESUME] },
   { id: "contact", kicker: "The lantern", title: "Come and talk", text: "Email is the surest way to reach me. Tell me what you’re building, or what keeps breaking.", links: [{ label: "Email me", href: "mailto:sameerbaiju792@gmail.com" }, { label: "Call me", href: "tel:+9779843019129" }, ...CONTACT.links, RESUME] },
@@ -63,13 +78,21 @@ export const CREDITS: { title: string; lines: [string, string?][] }[] = [
 ]
 /** licences ask for these to be shown */
 export const ATTRIBUTION: { what: string; who: string; licence: string; href: string }[] = [
-  { what: "Dallu Chiva3D (the chaitya)", who: "mybiznepal.com", licence: "CC BY", href: "https://sketchfab.com/3d-models/375b68ac192d4ef68e473bb244ee93e3" },
   { what: "Nepali Door", who: "Angelina", licence: "CC BY", href: "https://sketchfab.com/3d-models/fd4f937f1ad545519685fb9e59ddf5ea" },
-  { what: "Sleeping dog 01", who: "thuberchs", licence: "CC BY", href: "https://sketchfab.com/3d-models/91e169740c91489bbd9cec755c4fdcca" },
+  { what: "My dog Sookie sleeping (floor removed)", who: "Austin Beaulier", licence: "CC BY", href: "https://sketchfab.com/3d-models/5a017eb0f41e4da68ed77446fa62bd6f" },
+  { what: "Rusty Oil Lantern", who: "Edward Moss", licence: "CC BY", href: "https://sketchfab.com/3d-models/a1de8398597a4575a9c9a9f0a6e4dd2b" },
+  { what: "Bodies, faces and skin of the townspeople (clothes made for this site)", who: "MakeHuman", licence: "CC0", href: "https://static.makehumancommunity.org" },
   { what: "Pigeon 3", who: "tomkranis", licence: "CC BY", href: "https://sketchfab.com/3d-models/4383b3f88d9646c7b2f336266eaad947" },
   { what: "karuwa", who: "sshrestha3", licence: "CC BY", href: "https://sketchfab.com/3d-models/34633db6f86b43f4b76820c0018538d8" },
   { what: "Incense", who: "edouard.angebault", licence: "CC BY", href: "https://sketchfab.com/3d-models/b45673fde9b74522963ca5a4148126b6" },
   { what: "Clay Pot", who: "lord_hypersonic", licence: "CC BY", href: "https://sketchfab.com/3d-models/a8a4b6f1c851491ba79c84706ed745fa" },
-  { what: "Beauty at a Distance (the peaks, sky removed)", who: "MITESHSTHA", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:Beauty_at_a_Distance.jpg" },
+  { what: "Himalchuli and Manaslu from Suryachaur (sky removed, colours changed)", who: "Shadow Ayush", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:View_of_Himalchuli_and_Manaslu_from_Suryachaur,_Nuwakot1.jpg" },
+  { what: "Ganesh Himal from Suryachaur (sky removed, colours changed)", who: "Shadow Ayush", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:View_of_Ganesh_Himal_from_Suryachaur,_Nuwakot2.jpg" },
+  { what: "Flight of a pigeon (wingbeats)", who: "Joseph Sardin, BigSoundBank", licence: "CC0", href: "https://bigsoundbank.com/flight-of-a-pigeon-s0476.html" },
+  { what: "Pigeons and squabs (cooing, cleaned)", who: "BeeProductive", licence: "CC0", href: "https://freesound.org/s/389409" },
+  { what: "Oriental magpie-robin song (cut and cleaned)", who: "T. R. Shankar Raman", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:TRSR_OMRobin.ogg" },
+  { what: "House sparrow, XC124181 (cut and cleaned)", who: "Jonathon Jongsma", licence: "CC BY-SA 3.0", href: "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC124181.ogg" },
+  { what: "Black kite, XC543161 (cut and cleaned)", who: "Yann Geshors", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:Milvus_migrans_-_Black_Kite_XC543161.mp3" },
+  { what: "The moon, from Lunar Reconnaissance Orbiter pictures", who: "NASA", licence: "Public domain", href: "https://svs.gsfc.nasa.gov/4720" },
   { what: "Brick, tile, stone, wood, sky, tree and other props", who: "Poly Haven", licence: "CC0", href: "https://polyhaven.com" },
 ]
