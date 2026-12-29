@@ -2,9 +2,10 @@
 // cloth, beams waiting their turn, and shavings all over the ground. The carver himself is one of the townspeople.
 import * as THREE from "three"
 import { tiki, type Batch } from "./kit"
+import { WORK } from "./rig"
 
 /** where the carver sits, and which way he faces; read by people.ts */
-export const CARVER = { x: 11.4, z: 5.7, face: -0.2 }
+export const CARVER = { x: 11.4, z: 5.7, face: 0.05 }
 
 /** b stands in front of the workshop, facing the square: x runs along the wall, z out into the square */
 export function buildCraft(scene: THREE.Object3D, b: Batch) {
@@ -27,5 +28,6 @@ export function buildCraft(scene: THREE.Object3D, b: Batch) {
 /** what he holds: a mallet in the right hand, a chisel in the left */
 export function tools() {
   const pale = new THREE.MeshLambertMaterial({ color: 0xa87a4a }), steel = new THREE.MeshLambertMaterial({ color: 0x8d949b }), g = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; return m }
-  const mallet = new THREE.Group(), chisel = new THREE.Group(); mallet.add(g(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 8), pale, 0.05), g(new THREE.CylinderGeometry(0.045, 0.04, 0.12, 12), pale, 0.2)); chisel.add(g(new THREE.CylinderGeometry(0.014, 0.012, 0.11, 8), pale, 0.03), g(new THREE.BoxGeometry(0.014, 0.13, 0.005), steel, -0.08)); return { mallet, chisel }
+  // both are held at the origin, with the handle along y; the lengths follow WORK in rig.ts
+  const mallet = new THREE.Group(), chisel = new THREE.Group(), { reach, end, head } = WORK; mallet.add(g(new THREE.CylinderGeometry(0.0125, 0.0145, head + 0.08, 10), pale, (head - 0.08) / 2), g(new THREE.CylinderGeometry(0.043, 0.043, 0.115, 16), pale, head)); chisel.add(g(new THREE.CylinderGeometry(0.0155, 0.0115, end + 0.05, 10), pale, (end - 0.05) / 2), g(new THREE.CylinderGeometry(0.0165, 0.0165, 0.008, 10), steel, end - 0.004), g(new THREE.BoxGeometry(0.016, reach - 0.05, 0.005), steel, -(reach + 0.05) / 2)); return { mallet, chisel }
 }

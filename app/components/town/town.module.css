@@ -147,7 +147,7 @@
 
 /* ---- plain page when WebGL is missing */
 .fallback { max-width: 44rem; margin: 0 auto; padding: 48px 22px 90px; color: #f3e7cf; font: 400 18px/1.6 var(--font-body), sans-serif; }
-.fallback :is(h1, h2, h3) { font-family: var(--font-display), serif; line-height: 1.2; margin: 1.4em 0 0.3em; font-weight: 400; } .fallback h1 { font-size: 46px; } .fallback h2 { font-size: 32px; color: #f4d58d; } .fallback h3 { font-size: 23px; } .fallback a { color: #f4d58d; text-decoration: underline; } .fallback dt { font-weight: 700; }
+.fallback :is(h1, h2, h3) { font-family: var(--font-display), serif; line-height: 1.2; margin: 1.4em 0 0.3em; font-weight: 400; } .fallback h1 { font-size: 46px; } .fallback h2 { font-size: 32px; color: #f4d58d; } .fallback h3 { font-size: 23px; } .fallback a { color: #f4d58d; text-decoration: underline; } .fallback dt { font-weight: 700; } .fallback button { font: inherit; font-weight: 700; padding: 10px 18px; color: #1d1a17; background: #f3e7cf; border: 0; border-radius: 3px; cursor: pointer; } .fallback button:focus-visible { outline: 2px solid #f3e7cf; outline-offset: 3px; }
 
 @media (max-width: 1140px) and (min-width: 1001px) { .nav { gap: 12px; } .nav li button { padding-inline: 8px; font-size: 15px; } }
 @media (max-width: 1000px) {

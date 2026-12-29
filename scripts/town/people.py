@@ -3,6 +3,7 @@ Bodies and skins: MakeHuman (CC0). Clothes are simulated here; every pattern is 
 import sys, os, io, json, struct, numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
+from scipy.ndimage import distance_transform_edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from body import *
@@ -27,7 +28,7 @@ class Figure:
     def pts(s, mask): return s.b.V[s.used[mask[s.used]]]
     def only(s, mask): i = s.used[mask[s.used]]; return Solid(s.b.V[i], s.N[i])
     def add(s, V, UV, F, img, px, ao=1.0, rough=None): s.parts.append(dict(V=np.asarray(V, float), UV=np.asarray(UV, float), F=np.asarray(F), img=img, px=px, ao=ao))
-    def cloth(s, X, img, px, closed=True, hem=(0, 0.004)): s.add(*weave(X, closed, hem), img, px); N = grid_normals(X, closed).reshape(-1, 3); s.layer = (X.reshape(-1, 3), N); return s.layer
+    def cloth(s, X, img, px, closed=True, hem=(0, 0)): s.add(*weave(X, closed, hem), img, px); N = grid_normals(X, closed).reshape(-1, 3); s.layer = (X.reshape(-1, 3), N); return s.layer
     def flesh(s, keep, tint=(1, 1, 1)):
         """the parts of the body that show; the rest is never drawn"""
         f = keep[s.bf].all(1); im = np.asarray(Image.open(f"{s.root}/p/skins/{s.skin}.png").convert("RGB")) / 255.0; im = np.clip(im * tint, 0, 1); T = s.b.T; F, FT = s.bf[f], s.bt[f]; key = np.unique(np.stack([F.ravel(), FT.ravel()], 1), axis=0, return_inverse=True); k = key[0]
@@ -58,19 +59,21 @@ class Figure:
         p = np.array(prof, float); a = np.linspace(0, 2 * np.pi, n + 1); X = np.stack([p[:, :1] * np.sin(a), np.repeat(p[:, 1:], n + 1, 1), p[:, :1] * np.cos(a)], -1); X = X if tilt is None else X @ tilt.T; L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); L /= L[-1]; k = n + 1; i = np.arange((len(p) - 1) * k).reshape(-1, k)[:, :-1].ravel(); s.add((X + c).reshape(-1, 3), np.stack([np.tile(np.linspace(0, 1, k), len(p)), np.repeat(L, k)], 1), np.concatenate([np.stack([i, i + k, i + 1], 1), np.stack([i + 1, i + k, i + k + 1], 1)]), img, px)
     def save(s, path, size=1024):
         """packs every picture into one, works out how open each point is to the sky, and writes a glb"""
-        P = s.parts; order = sorted(range(len(P)), key=lambda i: -P[i]["px"] * P[i]["img"].shape[0] / max(P[i]["img"].shape[:2])); k = 1.0
+        P = s.parts; m = size // 170  # margin, so that far off no piece takes on the colour of its neighbour or of nothing
+        order = sorted(range(len(P)), key=lambda i: -P[i]["px"] * P[i]["img"].shape[0] / max(P[i]["img"].shape[:2])); k = 1.0
         while True:
             x = y = row = 0; place = {}; ok = True
             for i in order:
-                h, w = P[i]["img"].shape[:2]; q = P[i]["px"] * k / max(h, w); w, h = max(4, round(w * q)) + 6, max(4, round(h * q)) + 6
+                h, w = P[i]["img"].shape[:2]; q = P[i]["px"] * k / max(h, w); w, h = max(4, round(w * q)) + 2 * m, max(4, round(h * q)) + 2 * m
                 if x + w > size: x, y, row = 0, y + row, 0
                 if y + h > size: ok = False; break
-                place[i] = (x, y, w - 6, h - 6); x += w; row = max(row, h)
+                place[i] = (x, y, w - 2 * m, h - 2 * m); x += w; row = max(row, h)
             if ok: break
             k *= 0.965
-        A = np.zeros((size, size, 4)); VV, UV, FF, AO, n = [], [], [], [], 0
+        A = np.zeros((size, size, 4)); used = np.zeros((size, size), bool); VV, UV, FF, AO, n = [], [], [], [], 0
         for i, p in enumerate(P):
-            x, y, w, h = place[i]; im = p["img"]; im = im if im.shape[2] == 4 else np.concatenate([im, np.ones(im.shape[:2] + (1,))], -1); im = np.asarray(Image.fromarray((np.clip(im, 0, 1) * 255).astype("uint8")).resize((w, h), Image.LANCZOS)) / 255.0; A[y:y + h + 6, x:x + w + 6] = np.pad(im, ((3, 3), (3, 3), (0, 0)), "edge"); VV.append(p["V"]); UV.append((p["UV"] * [w, h] + [x + 3, y + 3]) / size); FF.append(p["F"] + n); n += len(p["V"])
+            x, y, w, h = place[i]; im = p["img"]; im = im if im.shape[2] == 4 else np.concatenate([im, np.ones(im.shape[:2] + (1,))], -1); im = np.asarray(Image.fromarray((np.clip(im, 0, 1) * 255).astype("uint8")).resize((w, h), Image.LANCZOS)) / 255.0; A[y:y + h + 2 * m, x:x + w + 2 * m] = np.pad(im, ((m, m), (m, m), (0, 0)), "edge"); used[y:y + h + 2 * m, x:x + w + 2 * m] = True; VV.append(p["V"]); UV.append((p["UV"] * [w, h] + [x + m, y + m]) / size); FF.append(p["F"] + n); n += len(p["V"])
+        A = A[tuple(distance_transform_edt(~used, return_distances=False, return_indices=True))]  # empty places continue the nearest piece: clear ones would eat into the hems
         V, UV, F = np.concatenate(VV), np.concatenate(UV), np.concatenate(FF); own = np.concatenate([np.full(len(p["V"]), i) for i, p in enumerate(P)]); amt = np.array([p["ao"] for p in P])[own]; _, same = np.unique(V.round(5), axis=0, return_inverse=True); same = same.ravel(); G = np.zeros((same.max() + 1, 3)); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
         for i in range(3): np.add.at(G, same[F[:, i]], fn)
         # pieces are smoothed only within themselves
@@ -107,7 +110,7 @@ def trousers(s, img, px, end=0.95, ease=0.03, seed=3, seated=False):
         sg = 1 if q == "L" else -1; m = (s.b.part(["upperleg", "lowerleg", "pelvis", "foot"]) > 0.5) & (s.b.rest[:, 0] * sg > -0.004); h, k, a = s.at("upperleg01." + q), s.at("lowerleg01." + q), s.at("foot." + q); top = h + (h - k) * (0.12 if not seated else 0.3); X, t = rings([top, h, h + (k - h) * 0.9, k + (a - k) * 0.1, k + (a - k) * end], 70, 52, s.pts(m), lambda t: ease * lin(t, [0, 0.3, 0.55, 0.85, 1], [0.5, 1, 0.9, 0.35, 0.1]))
         s.cloth(drape(X, t, s.only(m), lambda t: lin(t, [0, 0.5, 1], [1.12, 1.22, 1.1]), lambda t: lin(t, [0, 0.45, 0.6, 1], [1.02, 1.04, 1.16, 1.26]), hold=(0, 1, -1), steps=90, gap=0.006, seed=seed + sg), img, px)
 
-def torso(s, lo, ease, full, img, px, rows=56, hold=(0, 1, 2), steps=100, gap=0.007, long=1.03, n=100, neck=0.0, hem=0.005, seed=5):
+def torso(s, lo, ease, full, img, px, rows=56, hold=(0, 1, 2), steps=100, gap=0.007, long=1.03, n=100, neck=0.0, hem=0, seed=5):
     """a garment over the shoulders: from the neck down to height lo"""
     m = s.arm < 0.42; c = s.at("neck01"); hip = s.at("root"); sh = s.at("upperarm01.L")[1]; top = c[1] + 0.022 + neck; tv = np.concatenate([np.linspace(0, 0.34, 14), np.linspace(0.36, 1, rows - 14)]); ys = np.where(tv < 0.34, top - (top - sh + 0.03) * (tv / 0.34) ** 1.6, 0); ys = np.where(tv >= 0.34, sh - 0.03 - (sh - 0.03 - lo) * (tv - 0.34) / 0.66, ys)
     u = (top - ys) / (top - lo); line = [(lin(y, [hip[1], c[1]], [hip[0], c[0]]), y, lin(y, [hip[1], c[1]], [hip[2] + 0.03, c[2]])) for y in np.linspace(top, lo, 24)]; X, t = rings(line, u, n, s.pts(m), lambda q: lin(q, [0, 0.2, 0.6, 1], [0.004, ease * 0.5, ease, ease * 1.6])); return s.cloth(drape(X, u, s.solid_now if hasattr(s, "solid_now") else s.only(m), full, long, hold=hold, steps=steps, gap=gap, seed=seed), img, px, hem=(0, hem)), (lambda y: (top - y) / (top - lo))
@@ -139,7 +142,7 @@ def man(root, name):
     # waistcoat: dark wool, V neck, five buttons
     lo2 = hip + (0.07 if walk else 0.10); col = "#23262e" if walk else "#3a2f28"; im = fabric(h, w, col, 17, 0.3, 0.2); y, x = np.mgrid[0:h, 0:w] / h; shirt = fabric(h, w, "#dbd1bb", 11); v = np.abs(x - 0.5) < 0.105 * (1 - y / 0.60) * (y < 0.60); edge = np.abs(np.abs(x - 0.5) - 0.105 * (1 - y / 0.60)) < 0.004; im[v] = shirt[v] * 0.92; im[edge & (y < 0.6)] *= 0.5; im[(np.abs(x - 0.503) < 0.0025) & (y >= 0.6)] *= 0.35
     for i in range(4): im[np.hypot(x - 0.49, (y - 0.655 - i * 0.085)) < 0.0075] = hx("#0f0d0c") if not walk else hx("#6b5a3c")
-    im[(np.abs(y - 0.8) < 0.004) & (np.abs(np.abs(x - 0.5) - 0.13) < 0.045)] *= 0.45; torso(s, lo2, 0.018, 1.03, im, 330, gap=0.016, long=1.0, steps=60, hem=0.008, seed=9)
+    im[(np.abs(y - 0.8) < 0.004) & (np.abs(np.abs(x - 0.5) - 0.13) < 0.045)] *= 0.45; torso(s, lo2, 0.018, 1.03, im, 330, gap=0.016, long=1.0, steps=60, seed=9)
     if not walk: im = fabric(200, 500, "#7d2a22", 5, 0.2); y, x = np.mgrid[0:200, 0:500]; im[(np.mod(x, 46) < 5) | (np.mod(y, 46) < 5)] *= 0.45; c = s.at("neck01"); X, t = rings([c + [0, 0.0, 0.0], c + [0, -0.055, 0.012]], 30, 70, s.solid_now.P[(np.abs(s.solid_now.P[:, 1] - c[1]) < 0.12) & (s.solid_now.P[:, 1] < c[1] + 0.02)], lambda q: 0.008 + 0.016 * np.sin(q * 3.14)); s.cloth(wound(X, t, s.solid_now, 3.2, 0.012, 0.010, 6), im, 160)
     hd = s.b.part(["shoulder01", "upperarm", "lowerarm", "spine", "clavicle", "root", "pelvis", "upperleg", "lowerleg", "breast"]) < 0.5; tint = (0.80, 0.68, 0.60) if walk else (0.72, 0.68, 0.62); wr = s.b.part(["lowerarm02"]) > 0.3; s.flesh((hd | wr) & (s.b.part(["foot", "toe"]) < 0.5), tint); legs_shoes(s, "#2a1d16"); brows(s); brow(s, 0.2 if walk else 0.7); s.hair("#1a1513", 0.42 if walk else 0.62); topi(s)
     if not walk: P = s.pts(s.b.part(["pelvis", "upperleg01"]) > 0.6); sy = P[:, 1].min() + 0.012; stool(s, sy, 0.19, (0, 0, s.at("root")[2] + 0.03))
@@ -184,4 +187,5 @@ def lady(root, name):
 
 ALL = dict(man_walk=man, seated_man=man, woman=lady, woman_pot=lady, seated_woman=lady)
 if __name__ == "__main__":
-    for n in sys.argv[3:] or ALL: ALL[n](sys.argv[1], n).save(f"{sys.argv[2]}/{n}.glb")
+    import os  # SIZE=2048 keeps skin and cloth at full sharpness, for the detailed set
+    for n in sys.argv[3:] or ALL: ALL[n](sys.argv[1], n).save(f"{sys.argv[2]}/{n}.glb", int(os.environ.get("SIZE", 1024)))

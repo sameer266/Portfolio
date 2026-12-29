@@ -27,6 +27,7 @@ export function palace(b: Batch, s: Stamps, o: Openings, torana: Stamp) {
   // street level: low doors between carved posts, small windows
   brick(0.44, 3.1, [0.72, 0.95]); const n = 9, W = w / n
   for (let i = 0; i < n; i++) { const c = -x + W * (i + 0.5); if (i % 2 === 0) { o.door.at(b, c, 0.44, 0, 0, [i === 4 ? 1.35 : 1.05, i === 4 ? 1.12 : 1, 1.2]) } else { o.tiki.at(b, c, 1.35, 0, 0, [1.25, 0.95, 1.1]) } }
+  brick(3.1, 3.88, [0.95, 0.9]) // behind the cornice, which hangs on the front only: without it the back shows the sky
   // black timber cornice, stepping out course by course
   b.frieze("petals", -x, x, 3.1, 3.26, -0.05, 0.12); b.frieze("rope", -x - 0.02, x + 0.02, 3.26, 3.36, -0.05, 0.2); b.frieze("niches", -x - 0.02, x + 0.02, 3.36, 3.62, -0.05, 0.25); b.frieze("rope", -x - 0.05, x + 0.05, 3.62, 3.71, -0.05, 0.34); b.box("wood", -x - 0.08, x + 0.08, 3.71, 3.76, -0.05, 0.42, "z"); b.tint = [1.5, 1.12, 0.86]; b.box("dachi", -x - 0.08, x + 0.08, 3.76, 3.88, -0.05, 0.46, "z", [0.9, 1]); b.tint = [1, 1, 1]
   // first floor: crowned windows, large and small in turn

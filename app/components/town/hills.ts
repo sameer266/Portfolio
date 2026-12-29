@@ -38,16 +38,16 @@ export function buildHills(scene: THREE.Scene, A: Assets, tier: number, base: (x
   // ---- a white stupa on one ridge, and a temple on another, as at Changu Narayan
   const summit = (a: number) => { let best = -1, o: [number, number, number] = [0, 0, 0]; for (let q = -0.09; q <= 0.09; q += 0.015) for (let r = 400; r < 600; r += 8) { const x = Math.sin(a + q) * r, z = MID - Math.cos(a + q) * r, h = high(x, z); if (h > best) { best = h; o = [x, h, z] } } return o }
   const place = (m: THREE.Mesh, a: number, s: number) => { const [x, y, z] = summit(a); m.position.set(x, y - 1, z); m.rotation.y = Math.atan2(-x, MID - z); m.scale.setScalar(s); scene.add(m); return [x, z] as const }
-  const holy = [place(new THREE.Mesh(stupa(), lamplit()), -0.42, 1.5), place(new THREE.Mesh(temple(), lamplit()), 0.3, 1.5)]
+  const holy = [place(new THREE.Mesh(stupa(), lamplit()), -0.42, 1.55), place(new THREE.Mesh(temple(), lamplit()), 0.3, 1.9)]
   return { high, /** kept clear of trees */ open: (x: number, z: number) => holy.some(([a, b]) => Math.hypot(a - x, b - z) < 26) || spots.some(([a, b]) => Math.hypot((a - x) / 1.4, b - z) < 24) }
 }
 
 /** plain coloured shapes; "lit" parts glow after dark */
 class Shape {
-  p: number[] = []; c: number[] = []; l: number[] = []
-  add(g: THREE.BufferGeometry, c: number, lit = 0) { const e = g.index ? g.toNonIndexed() : g, q = new THREE.Color(c); this.p.push(...(e.attributes.position.array as Float32Array)); for (let i = 0; i < e.attributes.position.count; i++) { this.c.push(q.r, q.g, q.b); this.l.push(lit) } return this }
+  p: number[] = []; n: number[] = []; c: number[] = []; l: number[] = []
+  add(g: THREE.BufferGeometry, c: number, lit = 0) { const e = g.index ? g.toNonIndexed() : g, q = new THREE.Color(c); if (!e.attributes.normal) e.computeVertexNormals(); this.p.push(...(e.attributes.position.array as Float32Array)); this.n.push(...(e.attributes.normal.array as Float32Array)); for (let i = 0; i < e.attributes.position.count; i++) { this.c.push(q.r, q.g, q.b); this.l.push(lit) } return this }
   box(x: number, y: number, z: number, w: number, h: number, d: number, c: number, lit = 0) { return this.add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c, lit) }
-  build() { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute("lit", new THREE.Float32BufferAttribute(this.l, 1)); g.computeVertexNormals(); return g }
+  build() { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute("lit", new THREE.Float32BufferAttribute(this.l, 1)); g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3)); return g }
 }
 function lamplit() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.uNight = U.night; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float lit; varying float vLit;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLit = lit;\n#ifdef USE_INSTANCING\nvLit *= step(.45, fract(sin(dot(instanceMatrix[3].xz, vec2(12.9, 78.2))) * 43758.5));\n#endif"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLit; uniform float uNight;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vec3(1., .46, .13) * vLit * uNight * 2.2;") }; return m
@@ -58,9 +58,18 @@ function farmhouse() {
   const e = 1.1, y = 4.9, h = 2.5, w = 4.2 + e, d = 2.7 + e, tri = (...v: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); return g }
   s.add(tri(-w, y, d, w, y, d, w, y + h, 0, -w, y, d, w, y + h, 0, -w, y + h, 0), 0x5a3427).add(tri(w, y, -d, -w, y, -d, -w, y + h, 0, w, y, -d, -w, y + h, 0, w, y + h, 0), 0x5a3427); for (const k of [-1, 1]) s.add(tri(k * 4.2, 5.1, 2.7, k * 4.2, 5.1, -2.7, k * 4.2, 6.9, 0), 0xbfb49d); return s.build()
 }
+/** a white dome on stepped terraces, the eyes on all four sides of the gilded box, thirteen rings, and prayer flags down to the corners */
 function stupa() {
-  const s = new Shape(), l = (pts: number[][], n = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n); s.box(0, -4, 0, 19, 5, 19, 0xcfc7b6).box(0, 1, 0, 15.5, 1, 15.5, 0xe4decf); s.add(l([[6.6, 2], [6.8, 2.8], [6.5, 4.6], [5.2, 6.6], [3, 7.9], [1.5, 8.3]]), 0xf1ede2).box(0, 8.1, 0, 3, 2, 3, 0xb9853a, 0.25); s.add(l([[1.7, 10.1], [1.5, 10.9], [1.2, 12], [0.8, 13.4], [0.3, 14.6], [0, 15.6]], 14), 0xb9853a, 0.25); return s.build()
+  const s = new Shape(), LIME = 0xd8d0c0, SHADE = 0xb9ae9c, GILT = 0xb47a26, l = (pts: number[][], n = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n)
+  for (const [w, y, h] of [[23, -4, 5.2], [19, 1.2, 1.5], [16, 2.7, 1.3]]) { s.box(0, y, 0, w, h, w, LIME).box(0, y + h - 0.28, 0, w + 0.7, 0.28, w + 0.7, SHADE); for (const k of [-1, 1]) for (let i = -3; i <= 3; i++) for (const side of [0, 1]) { const p = i * w * 0.135, q = k * (w / 2 + 0.04); s.box(side ? q : p, y + h * 0.3, side ? p : q, side ? 0.1 : 0.7, h * 0.42, side ? 0.7 : 0.1, 0x4a3a30, i % 2 ? 0 : 0.5) } }
+  s.add(l([[7.7, 4], [7.75, 4.5], [7.3, 4.6], [7.35, 5.5], [7.1, 6.9], [6.4, 8.3], [5.2, 9.6], [3.6, 10.5], [1.9, 10.95], [0, 11]]), LIME); s.add(l([[7.85, 4.45], [7.9, 4.75], [7.4, 4.8]]), SHADE)
+  // saffron water thrown over the lime in arcs, as is done on feast days
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; s.add(new THREE.TorusGeometry(1.5, 0.1, 5, 14, Math.PI).rotateX(-0.42).translate(0, 6.1, 7.18).rotateY(a), 0xb98a3c) }
+  s.box(0, 10.8, 0, 3.6, 2.5, 3.6, GILT, 0.25).box(0, 13.3, 0, 4.3, 0.35, 4.3, 0x8c5a1c); for (let i = 0; i < 4; i++) { const g = (x: number, y: number, w: number, h: number, c: number) => s.add(new THREE.BoxGeometry(w, h, 0.08).translate(x, y, 1.84).rotateY((i * Math.PI) / 2), c); for (const k of [-1, 1]) { g(k * 0.85, 12.2, 1.15, 0.42, 0xe9e2d2); g(k * 0.8, 12.2, 0.42, 0.42, 0x1b2a4a); g(k * 0.85, 12.62, 1.3, 0.16, 0x2a1610) } g(0, 11.6, 0.18, 0.6, 0x7a1d14); g(0, 12.75, 0.26, 0.26, 0x9c2416) }
+  for (let i = 0; i < 13; i++) { const r = 1.62 - i * 0.105; s.add(new THREE.CylinderGeometry(r - 0.07, r, 0.36, 20).translate(0, 13.9 + i * 0.4, 0), i % 2 ? 0x94611c : GILT, 0.2) } s.add(l([[0, 20.1], [1.25, 19.6], [1.25, 19.35], [0, 19.3]], 20), GILT, 0.3).add(l([[0.32, 20], [0.42, 20.6], [0.14, 21.3], [0, 22.4]], 12), GILT, 0.3)
+  const FLAG = [0x2f5fb0, 0xe4e0d6, 0xb03028, 0x2f7d45, 0xd2a42c]; for (let c = 0; c < 8; c++) { const a = (c / 8) * Math.PI * 2 + Math.PI / 8, n = 26; for (let i = 1; i < n; i++) { const t = i / n, r = 0.6 + t * 15.5, y = 20 - 19.2 * t - Math.sin(Math.PI * t) * 2.2; s.add(new THREE.PlaneGeometry(0.62, 0.55).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * r, y, Math.sin(a) * r), FLAG[i % 5]) } }
+  return s.build()
 }
 function temple() {
-  const s = new Shape(); s.box(0, -4, 0, 17, 5.2, 17, 0x8c4a35).box(0, 1.2, 0, 13, 1, 13, 0x9b5640); let y = 2.2; for (const [w, r, h] of [[7, 11.5, 4.2], [5, 8.2, 2.4], [3, 5.2, 2]]) { s.box(0, y, 0, w, h, w, 0x7e3a28); for (const k of [-1, 1]) s.box(k * w * 0.28, y + 0.8, w / 2 + 0.03, 0.8, h * 0.45, 0.1, 0x1d110b, 1); y += h; s.add(new THREE.CylinderGeometry(w * 0.3, r * 0.72, 2.6, 4, 1).rotateY(Math.PI / 4).translate(0, y + 0.7, 0), 0x643628); y += 1.5 } s.add(new THREE.ConeGeometry(0.6, 3, 8).translate(0, y + 1.8, 0), 0xc9933f, 0.2); return s.build()
+  const s = new Shape(); s.box(0, -4, 0, 17, 5.2, 17, 0x5c3324).box(0, 1.2, 0, 13, 1, 13, 0x6e4430); let y = 2.2; for (const [w, r, h] of [[7, 11.5, 4.2], [5, 8.2, 2.4], [3, 5.2, 2]]) { s.box(0, y, 0, w, h, w, 0x552a1c); for (const k of [-1, 1]) s.box(k * w * 0.28, y + 0.8, w / 2 + 0.03, 0.8, h * 0.45, 0.1, 0x1d110b, 1); y += h; s.add(new THREE.CylinderGeometry(w * 0.3, r * 0.72, 2.6, 4, 1).rotateY(Math.PI / 4).translate(0, y + 0.7, 0), 0x3f2a22).box(0, y - 0.72, 0, r * 1.02, 0.22, r * 1.02, 0x8a5a24); y += 1.5 } s.add(new THREE.ConeGeometry(0.6, 3, 8).translate(0, y + 1.8, 0), 0xc9933f, 0.2); return s.build()
 }

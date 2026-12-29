@@ -29,6 +29,13 @@ export const PROJECTS: Card[] = [
   { id: "bhaktapur", shot: "/town/w/bhaktapur.webp", kicker: "City portal, 2023", title: "Bhaktapur City Portal", text: "News, festivals and food from Bhaktapur, posted by the wards themselves. Streets like these are where it began.", tags: ["Django", "Bootstrap", "SQLite"], links: [{ label: LIVE, href: "https://bhaktapur-sameer.vercel.app/" }] },
 ]
 
+/** shown above the plain page when there is no 3D: none = the browser gives none, lost = it was taken away during the visit */
+export const NO3D = {
+  none: "Your browser has 3D switched off, so here is everything in the town as a page. If 3D usually works for you, close the browser completely and open it again.",
+  lost: "The 3D town stopped, most likely because the computer ran low on memory. Here is everything in it as a page. You can also try again with lighter models.",
+  again: "Try the 3D town again",
+}
+
 export const RESUME: Link = { label: "Download my résumé", href: "/SameerBaijuResume.pdf", download: true }
 export const TRYHACKME: Link = { label: "My TryHackMe profile", href: "https://tryhackme.com/p/sameer266" }
 export const CONTACT = {
@@ -94,6 +101,7 @@ export const ATTRIBUTION: { what: string; who: string; licence: string; href: st
   { what: "House sparrow, XC124181 (cut and cleaned)", who: "Jonathon Jongsma", licence: "CC BY-SA 3.0", href: "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC124181.ogg" },
   { what: "Black kite, XC543161 (cut and cleaned)", who: "Yann Geshors", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/wiki/File:Milvus_migrans_-_Black_Kite_XC543161.mp3" },
   { what: "The moon, from Lunar Reconnaissance Orbiter pictures", who: "NASA", licence: "Public domain", href: "https://svs.gsfc.nasa.gov/4720" },
-  { what: "How the townspeople walk and talk (retargeted and looped). The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217", who: "CMU Graphics Lab Motion Capture Database, BVH conversion by Bruce Hahne", licence: "Free for research and commercial use", href: "http://mocap.cs.cmu.edu" },
+  { what: "How the townspeople walk: joint angles averaged from measured walks (A public dataset of overground and treadmill walking kinematics and kinetics in healthy individuals, PeerJ 2018)", who: "C. A. Fukuchi, R. K. Fukuchi, M. Duarte", licence: "CC BY 4.0", href: "https://doi.org/10.7717/peerj.4640" },
+  { what: "How the townspeople talk (retargeted and looped). The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217", who: "CMU Graphics Lab Motion Capture Database, BVH conversion by Bruce Hahne", licence: "Free for research and commercial use", href: "http://mocap.cs.cmu.edu" },
   { what: "Brick, tile, stone, wood, sky, trees and other props", who: "Poly Haven", licence: "CC0", href: "https://polyhaven.com" },
 ]

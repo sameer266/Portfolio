@@ -50,7 +50,7 @@ void main(){
   }
   // sunlight on the feathers, a little of it coming through them, and light from the sky and the warm roofs
   float day = max(0., 1. - uNight * 2.), d = dot(n, uSun), through = max(-d, 0.) * .45 * step(.5, vK.z); vec3 light = vec3(3.0, 1.35, .42) * (max(d, 0.) + through) * day + mix(vec3(.50, .33, .25), vec3(.46, .49, .60), n.y * .5 + .5) * mix(1., .10, min(1., uNight * 1.6));
-  gl_FragColor = vec4(col * light, 1.);
+  gl_FragColor = vec4(col * light, 0.); // alpha 0: moves by itself, see resolve.ts
 }`
 
 type Bird = { p: THREE.Vector3; v: THREE.Vector3; o: THREE.Vector3; yaw: number; pitch: number; bank: number; phase: number; amp: number; flare: number; size: number; tone: number; seed: number; rate: number; /** seconds until its wings may be heard again */ mute: number }

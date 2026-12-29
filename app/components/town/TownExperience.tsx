@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { CARDS, CHAPTERS, CONTACT, GUARDS, PROJECTS, RESUME, SKILLS } from "./content"
+import { CARDS, CHAPTERS, CONTACT, GUARDS, NO3D, PROJECTS, RESUME, SKILLS } from "./content"
 import Credits from "./Credits"
 import type { Time, Town } from "./engine"
 import s from "./town.module.css"
@@ -25,7 +25,7 @@ const Hour = ({ time }: { time: Time }) => (
 
 export default function TownExperience({ children, displayFont }: { children: ReactNode; displayFont: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), town = useRef<Town | null>(null), card = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null)
-  const [phase, setPhase] = useState<Phase>("loading"), [progress, setProgress] = useState(0), [chapter, setChapter] = useState(0), [time, setTime] = useState<Time>("evening"), [sound, setSound] = useState(false), [reduced, setReduced] = useState(false), [menu, setMenu] = useState(false), [open, setOpen] = useState<string | null>(null), [credits, setCredits] = useState(false), [opened, setOpened] = useState(false), [travel, setTravel] = useState(false), [film, setFilm] = useState(false), [told, setTold] = useState(true)
+  const [phase, setPhase] = useState<Phase>("loading"), [why, setWhy] = useState<"none" | "lost">("none"), [progress, setProgress] = useState(0), [chapter, setChapter] = useState(0), [time, setTime] = useState<Time>("evening"), [sound, setSound] = useState(false), [reduced, setReduced] = useState(false), [menu, setMenu] = useState(false), [open, setOpen] = useState<string | null>(null), [credits, setCredits] = useState(false), [opened, setOpened] = useState(false), [travel, setTravel] = useState(false), [film, setFilm] = useState(false), [told, setTold] = useState(true)
   const night = time === "night", nightRef = useRef(false), openRef = useRef<string | null>(null); nightRef.current = night; openRef.current = open
 
   const close = useCallback(() => { setOpen(null); town.current?.focus(null); const el = opener.current; opener.current = null; el?.focus({ preventScroll: true }); if (el?.dataset.spot) setTimeout(() => { if (document.activeElement === document.body && !openRef.current) el.focus({ preventScroll: true }) }, 1400) /* marks stay hidden until the walk is back */ }, [])
@@ -39,10 +39,11 @@ export default function TownExperience({ children, displayFont }: { children: Re
   const go = useCallback((i: number) => { setFilm(false); setOpen(null); setMenu(false); opener.current = null; town.current?.goTo(i) }, [])
 
   useEffect(() => {
-    let gone = false; const still = matchMedia("(prefers-reduced-motion: reduce)").matches; setReduced(still); setOpened(still)
-    import("./engine").then(({ createTown }) => gone ? null : createTown(canvas.current!, { font: `${displayFont}, Georgia, serif`, reduced: still, coarse: matchMedia("(pointer: coarse)").matches, onProgress: (p) => !gone && setProgress(p), onChapter: setChapter, onPick: (id) => show(id), onTime: setTime, onOpened: () => setOpened(true), onTravel: setTravel }))
-      .then((t) => { if (!t) return; if (gone) return t.dispose(); town.current = t; document.querySelectorAll<HTMLElement>("[data-spot]").forEach((el) => t.marker(el.dataset.spot!, el)); setPhase("ready"); if (process.env.NODE_ENV !== "production" || location.hash === "#debug") Object.assign(window, { T: t }) })
-      .catch((e) => { console.error(e); if (!gone) setPhase("failed") })
+    let gone = false, lost = false; const still = matchMedia("(prefers-reduced-motion: reduce)").matches; setReduced(still); setOpened(still)
+    const light = () => { try { return sessionStorage.getItem("town-light") === "1" } catch { return false } }
+    import("./engine").then(({ createTown }) => gone ? null : createTown(canvas.current!, { font: `${displayFont}, Georgia, serif`, reduced: still, coarse: matchMedia("(pointer: coarse)").matches, onProgress: (p) => !gone && setProgress(p), onChapter: setChapter, onPick: (id) => show(id), onTime: setTime, onOpened: () => setOpened(true), onTravel: setTravel, light: light(), onLost: () => { if (gone) return; lost = true; /* the next try uses the light models, or it would end the same way */ try { sessionStorage.setItem("town-light", "1") } catch {} const t = town.current; town.current = null; t?.dispose(); setWhy("lost"); setPhase("failed") } }))
+      .then((t) => { if (!t) return; if (gone || lost) return t.dispose(); town.current = t; document.querySelectorAll<HTMLElement>("[data-spot]").forEach((el) => t.marker(el.dataset.spot!, el)); setPhase("ready"); if (process.env.NODE_ENV !== "production" || location.hash === "#debug") Object.assign(window, { T: t }) })
+      .catch((e) => { if (lost || e?.message === "no WebGL") console.warn("The town is shown as a page:", e?.message); else console.error(e); if (!gone) setPhase("failed") })
     return () => { gone = true; town.current?.dispose(); town.current = null }
   }, [displayFont, show])
 
@@ -85,7 +86,7 @@ export default function TownExperience({ children, displayFont }: { children: Re
   const c = CHAPTERS[chapter], detail = open ? CARDS[open] : null, deck = PROJECTS.some((p) => p.id === open) ? PROJECTS : GUARDS, project = open ? deck.findIndex((p) => p.id === open) : -1, ready = phase === "ready"
   const lampLabel = night ? "Put out the lamps" : "Light the lamps", next = TIMES[(TIMES.findIndex((k) => k.id === time) + 1) % 3]
 
-  if (phase === "failed") return <main className={s.fallback}><p>The 3D town needs WebGL, which this browser couldn’t start. Here is everything in it, as a page.</p>{children}</main>
+  if (phase === "failed") return <main className={s.fallback}><p role="status">{NO3D[why]}</p><button type="button" onClick={() => location.reload()}>{NO3D.again}</button>{children}</main>
   return (
     <main className={s.town} data-night={night || undefined} data-time={time} data-still={reduced || undefined} data-opening={(ready && !opened) || undefined} data-film={film || undefined}>
       <canvas ref={canvas} className={s.canvas} aria-hidden="true" />

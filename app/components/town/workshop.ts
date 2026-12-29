@@ -31,7 +31,7 @@ function lines(id: string, title: string) { const w = id === "scanner" ? ["WordP
 function carve(q: Pen, font: string, wood: CanvasImageSource, cut: boolean) {
   PROJECTS.forEach((p, i) => {
     const base = TIMBER[(i * 3 + (i > 5 ? 1 : 0)) % 4]; q.save(); q.translate((i % COLS) * W, Math.floor(i / COLS) * H); q.beginPath(); q.rect(0, 0, W, H); q.clip(); q.fillStyle = cut ? "#fff" : base; q.fillRect(0, 0, W, H)
-    q.globalAlpha = cut ? 0.22 : 0.5; q.drawImage(wood, (i * 97) % 400, (i * 61) % 500, 512, 272, 0, 0, W, H); q.globalAlpha = 1
+    q.globalAlpha = cut ? 0.22 : 0.5; { const f = (wood as ImageBitmap).width / 1024; q.drawImage(wood, ((i * 97) % 400) * f, ((i * 61) % 500) * f, 512 * f, 272 * f, 0, 0, W, H) }; q.globalAlpha = 1
     if (!cut) { q.fillStyle = base; q.globalAlpha = 0.35; q.fillRect(0, 0, W, H); q.globalAlpha = 1 }
     // one groove round the edge
     const groove = (d: number, c: string, w: number) => { q.strokeStyle = c; q.lineWidth = w; q.strokeRect(17 + d, 17 + d, W - 34, H - 34) }; if (cut) groove(0, "#555", 5); else { groove(1.6, "rgba(255,226,186,.22)", 4); groove(0, "rgba(18,9,5,.8)", 4) }
@@ -46,7 +46,7 @@ export type Board = { id: string; title: string; at: V3; cam: V3; ry: number }
 export const BOARD = { w: 1.72, h: 0.914 }
 /** b stands in front of the workshop, facing the square. */
 export function buildWorkshop(scene: THREE.Object3D, b: Batch, planks: THREE.MeshStandardMaterial, font: string): Board[] {
-  const wood = (planks.map as THREE.Texture).image as CanvasImageSource, sheet = (k: number, cut: boolean) => { const c = document.createElement("canvas"); c.width = COLS * W * k; c.height = 4 * H * k; const q = c.getContext("2d")!; q.scale(k, k); const t = new THREE.CanvasTexture(c), draw = () => { carve(q, font, wood, cut); t.needsUpdate = true }; t.anisotropy = 8; draw(); return { t, draw } }
+  const wood = (planks.map as THREE.Texture).image as CanvasImageSource, sheet = (k: number, cut: boolean) => { const c = document.createElement("canvas"); c.width = COLS * W * k; c.height = 4 * H * k; const q = c.getContext("2d", { willReadFrequently: true /* kept in ordinary memory: from the graphics card it sometimes came back black */ })!; q.scale(k, k); const t = new THREE.CanvasTexture(c), draw = () => { carve(q, font, wood, cut); t.needsUpdate = true }; t.anisotropy = 8; draw(); return { t, draw } }
   const face = sheet(2, false), cut = sheet(2, true); face.t.colorSpace = THREE.SRGBColorSpace; document.fonts?.load(`40px ${font}`).then(() => { face.draw(); cut.draw() }).catch(() => {})
   const mat = new THREE.MeshStandardMaterial({ map: face.t, bumpMap: cut.t, bumpScale: 3, roughness: 0.8, emissive: 0xffffff, emissiveMap: face.t, emissiveIntensity: 0.3 }), boards: Board[] = [], pos: number[] = [], nor: number[] = [], uv: number[] = [], pitch = 1.9, { w, h } = BOARD
   // two rails to hang from, and a bench that the lower row leans against

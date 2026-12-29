@@ -45,8 +45,6 @@ class Shade {
 const t = new THREE.Vector3(), t2 = new THREE.Vector3(), m = new THREE.Matrix4()
 
 // ---------- people ----------
-/** when the left heel lands in each captured walk, as a part of its round: arms and hips keep time with the feet */
-const LANDS: Record<string, number> = { walk: 0.578, stroll: 0.824 }
 type Doing = "stand" | "walk" | "greet" | "talk" | "part"
 type Look = { white: V3; dark: number; size: number }
 class Person {
@@ -60,30 +58,33 @@ class Person {
   }
   get seated() { return !this.rig.f.legL }
   get woman() { return this.rig.kind !== "man_walk" && this.rig.kind !== "seated_man" }
+  private lift = 1; private hands: { open: { p: THREE.BufferAttribute; n: THREE.BufferAttribute }; shut: { p: THREE.BufferAttribute; n: THREE.BufferAttribute }; now: boolean } | null = null
+  /** closes the hands round the tools, and opens them again for a greeting */
+  private grab(on: boolean) { const g = this.near.geometry, h = (this.hands ??= { open: { p: g.attributes.position as THREE.BufferAttribute, n: g.attributes.normal as THREE.BufferAttribute }, shut: this.rig.close(), now: false }); if (h.now === on) return; h.now = on; const { p, n } = on ? h.shut : h.open; for (const m of [this.near, this.far]) { m.geometry.setAttribute("position", p); m.geometry.setAttribute("normal", n) } }
   /** angle of a point to the left of where the body faces */
   private side(x: number, z: number) { const a = Math.atan2(x - this.x, z - this.z) - this.face; return Math.atan2(Math.sin(a), Math.cos(a)) }
   /** speaking comes and goes; when one speaks the other mostly listens */
   private speaks(T: number) { const f = this.friend, s = f && this.first ? this.seed : f ? f.seed : this.seed, k = 0.5 + 0.5 * Math.sin(T * 0.62 + s * 3) + 0.25 * Math.sin(T * 1.31 + s); return THREE.MathUtils.smoothstep(this.first || !f ? k : 1.1 - k, 0.35, 0.75) }
   /** puts the body where it is, in the pose of the moment */
   show(T: number, dt: number, ground: number, eye: THREE.Vector3) {
-    const { clips, a, b, how } = this, gait = this.seed % 2 ? "walk" : "stroll", walk = clips[gait], talk = clips[this.first ? "talkA" : "talkB"], v = Math.hypot(this.vx, this.vz), ease = (k: number) => 1 - Math.exp(-dt * k), size = this.group.scale.x
-    this.moving += ((this.seated ? 0 : THREE.MathUtils.smoothstep(v, 0.03, 0.3)) - this.moving) * ease(6); const stride = 1.15 * Math.pow(Math.max(0.12, v), 0.6) * this.rig.f.step * (this.rig.leg / 0.82)
+    const { clips, a, b, how } = this, gait = this.rig.gait, talk = clips[this.first ? "talkA" : "talkB"], v = Math.hypot(this.vx, this.vz), ease = (k: number) => 1 - Math.exp(-dt * k), size = this.group.scale.x
+    this.moving += ((this.seated ? 0 : THREE.MathUtils.smoothstep(v, 0.03, 0.3)) - this.moving) * ease(6); const pace = v / size, stride = gait?.stride(pace) ?? 1
     // feet and ground go at the same speed: the step advances by the distance really covered
     this.step += (v * dt) / (stride * size); this.time += dt
-    talk.read(this.time * 0.92, a); if (this.moving > 0.001) { walk.read(this.step * walk.secs, b); this.body.walk(b, this.step - LANDS[gait], stride); blend(a, a, b, this.moving) }
-    const speaking = this.doing === "talk" || (this.seated && this.friend) ? this.speaks(T) : 0; this.talk += (speaking - this.talk) * ease(2.2); how.gesture += ((this.moving > 0.5 ? Math.min(0.85, 0.75 * stride) : this.doing === "talk" ? 0.12 + 0.88 * this.talk : this.seated ? this.talk : 0) - how.gesture) * ease(3)
+    talk.read(this.time * 0.92, a); if (this.moving > 0.001) { how.hips = gait?.step(b, this.step, pace, 0.85 + 0.3 * ((this.seed * 0.618) % 1)); blend(a, a, b, this.moving) }
+    const speaking = this.doing === "talk" || (this.seated && this.friend) ? this.speaks(T) : 0; how.walk = this.moving; this.talk += (speaking - this.talk) * ease(2.2); how.gesture += ((this.moving > 0.5 ? 1 : this.doing === "talk" ? 0.12 + 0.88 * this.talk : this.seated ? this.talk : 0) - how.gesture) * ease(3)
     how.namaste += ((this.greeted > 0 ? 1 : 0) - how.namaste) * ease(4.2); how.breath = Math.sin(T * 1.5 + this.seed)
     // eyes: on the friend, on the visitor if close, else on the road or idly about
     const near = Math.hypot(eye.x - this.x, eye.z - this.z), at = this.friend ? this.side(this.friend.x, this.friend.z) : near < 4.2 && eye.y < 3 ? this.side(eye.x, eye.z) : this.moving > 0.5 ? 0.25 * Math.sin(T * 0.31 + this.seed * 2) : 0.55 * Math.sin(T * 0.23 + this.seed) * THREE.MathUtils.smoothstep(Math.sin(T * 0.37 + this.seed * 3), -0.2, 0.6)
     this.turn += (THREE.MathUtils.clamp(Math.abs(at) > 2 ? 0 : at, -1.05, 1.05) - this.turn) * ease(2.8); how.yaw = this.turn; const f = this.friend, up = f && this.seated !== f.seated ? (this.seated ? 0.35 : -0.35) : 0; this.nod += ((this.doing === "talk" && this.talk < 0.4 ? 0.07 * Math.max(0, Math.sin(T * 4.1 + this.seed)) * Math.max(0, Math.sin(T * 0.7 + this.seed)) : 0) - this.nod) * ease(9); how.pitch = up - this.nod; how.bow = how.namaste * 0.17
     // the carver: a few strokes, then a look at the work; he stops for a greeting
-    if (this.kit) { const c = T % 7.5, on = c < 5.2 && how.namaste < 0.05, h = (T * 1.75) % 1; how.craft = how.namaste > 0.3 ? undefined : on ? (h < 0.72 ? THREE.MathUtils.smoothstep(h, 0, 0.6) : 1 - (h - 0.72) / 0.28) : 0.12; how.gesture = 0; if (how.namaste < 0.05) { how.yaw *= on ? 0.15 : 0.5; how.pitch = on ? -0.42 : -0.22; how.bow = 0.16 } }
+    if (this.kit) { const c = T % 7.5, on = c < 5.2 && how.namaste < 0.05, h = (T * 1.6) % 1, fall = Math.min(1, Math.max(0, (h - 0.68) / 0.16)); this.lift += ((on ? 1 : 0.45) - this.lift) * ease(5); how.craft = on ? THREE.MathUtils.smoothstep(h, 0.06, 0.6) * (1 - fall * fall) * this.lift : this.lift; how.work = 1 - THREE.MathUtils.smoothstep(how.namaste, 0.02, 0.4); how.gesture = 0; how.yaw *= 1 - how.work * (on ? 0.85 : 0.5); how.pitch -= how.work * (on ? 0.42 : 0.3); how.bow += 0.26 * how.work; this.grab(how.work > 0.5) }
     // hems and shawls: a weight on a spring, pulled by every start, stop, turn and gust
     if (dt > 0) { const ax = (this.x - this.lastX) / dt, az = (this.z - this.lastZ) / dt, c = Math.cos(this.face), s = Math.sin(this.face), gust = U.wind.value * (0.5 + 0.5 * Math.sin(T * 1.1 + this.x * 0.3)) * (0.6 + 0.4 * Math.sin(T * 2.7 + this.z)), lx = c * ax - s * az, lz = s * ax + c * az; let spin = this.face - this.lastFace; spin = Math.atan2(Math.sin(spin), Math.cos(spin)) / dt
       const wx = 0.94 * gust, wz = 0.34 * gust, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; t.set(-lx * 0.07 - spin * 0.02 + (c * wx - s * wz) * 0.07, 0, -lz * 0.075 + (s * wx + c * wz) * 0.07); for (let i = 0; i < n; i++) { this.push.addScaledVector(t2.copy(t).sub(this.swing).multiplyScalar(58), h).multiplyScalar(Math.exp(-h * 5.5)); this.swing.addScaledVector(this.push, h) } this.swing.clampLength(0, 0.16); how.cloth.copy(this.swing); how.cloth.y = this.swing.length() * 0.3 }
     this.lastX = this.x; this.lastZ = this.z; this.lastFace = this.face
-    this.body.solve(a, how, this.root); if (this.kit) { this.body.hold(this.kit.mallet, "R"); this.body.hold(this.kit.chisel, "L"); this.kit.mallet.visible = this.kit.chisel.visible = how.craft !== undefined } this.group.position.set(this.x, ground, this.z); this.group.rotation.y = this.face; this.shade.position.copy(this.group.position); this.shade.rotation.y = this.face; this.group.updateMatrixWorld(); this.shade.updateMatrixWorld()
-    const d = Math.hypot(near, eye.y - 1); if (d > 13.5) this.distant = true; else if (d < 12) this.distant = false; this.near.visible = !this.distant; this.far.visible = this.distant
+    this.body.solve(a, how, this.root); if (this.kit) { this.body.hold(this.kit.mallet, "R"); this.body.hold(this.kit.chisel, "L"); this.kit.mallet.visible = this.kit.chisel.visible = how.work! > 0.5 } this.group.position.set(this.x, ground, this.z); this.group.rotation.y = this.face; this.shade.position.copy(this.group.position); this.shade.rotation.y = this.face; this.group.updateMatrixWorld(); this.shade.updateMatrixWorld()
+    const d = Math.hypot(near, eye.y - 1); if (d > 21) this.distant = true; else if (d < 19) this.distant = false; this.near.visible = !this.distant; this.far.visible = this.distant
   }
 }
 

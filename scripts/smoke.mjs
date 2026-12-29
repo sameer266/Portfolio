@@ -89,6 +89,8 @@ try {
   check(seen.size === stops.length && !seen.has(undefined), `a story at every stop: ${[...seen].join(", ")}`)
 
   const walked = JSON.parse(await run(where)).filter(([x, z], i) => Math.hypot(x - before[i][0], z - before[i][1]) > 0.5).length
+  const lame = await run('T.people.all.filter((p) => !p.seated && (!p.rig.gait || p.rig.soles.length !== 8)).length')
+  check(lame === 0, lame ? `${lame} people have lost their feet and would slide instead of walk` : "everybody who walks has two feet and a walk")
   check(walked >= 3, `${walked} of ${before.length} townspeople have walked somewhere`)
 
   await run("T.setReduced(true)") // reduced motion skips the slow change of light, and everybody stands still
@@ -120,7 +122,17 @@ try {
   await shoot("phone")
   check(await run("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll on a phone")
 
+  // without 3D the visitor gets everything as a page, both when it stops during the visit and when there is none to begin with
   await size(1280, 720)
+  const plain = () => run(`!!document.querySelector("main [role=status] + button") && document.body.innerText.includes("GoSewa")`)
+  await run(`T.r.getContext().getExtension("WEBGL_lose_context").loseContext()`)
+  check(await until("the page after 3D stops", 5000, plain).catch(() => false), "when 3D stops, the town turns into a page")
+  const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a) } }` })
+  await send("Page.navigate", { url: `${base}/?no3d` })
+  check(await until("the page without 3D", 15_000, () => plain().catch(() => false)).catch(() => false), "without 3D, the town is a page")
+  await shoot("no3d")
+  await send("Page.removeScriptToEvaluateOnNewDocument", { identifier })
+
   await send("Page.navigate", { url: `${base}/classic` })
   await until("the classic page", 15_000, () => run(`!!document.querySelector("#hero h1")`).catch(() => false))
   await sleep(1500)

@@ -73,9 +73,9 @@ export function buildSquare(scene: THREE.Object3D, A: Assets, tier: number, font
     const TILES = [[1.3, 1.0, 0.82], [0.95, 0.9, 0.86], [0.62, 0.66, 0.7], [1.1, 0.78, 0.62], [0.72, 0.78, 0.66], [0.8, 0.68, 0.62]] as const, clear = (x: number, z: number) => !GARDENS.some(([a, c, k]) => Math.hypot(x - a, z - c) < 4.6 * k + 1.2)
     for (let x = -72; x <= 72; x += 9.4) for (let z = -72; z <= 66; z += 8.6) {
       const px = x + rnd(-1.4, 1.4), pz = z + rnd(-1.4, 1.4), edge = Math.hypot(px * 0.8, pz + 5); if (busy(px, pz) || edge > 78 || !clear(px, pz)) continue; if (!(pz > 40 && Math.abs(px) < 34) /* the opening flight comes in low here */ && rnd() < 0.17 + 0.17 * Math.max(0, (edge - 40) / 38)) { lots.push({ x: px, z: pz, dice: rnd() }); continue }
-      const k = pickOne(TILES), q = rnd(0.88, 1.12), brick: Mat = rnd() > 0.66 ? "plaster" : rnd() > 0.4 ? "brick" : "oldbrick", wash = pickOne([[1.2, 0.9, 0.55], [1.1, 0.62, 0.46], [1.15, 1.1, 1.0], [0.9, 1.0, 1.02]] as const)
+      const k = pickOne(TILES), q = rnd(0.88, 1.12), brick: Mat = rnd() > 0.66 ? "plaster" : rnd() > 0.88 ? "brick" : "oldbrick", wash = pickOne([[1.2, 0.9, 0.55], [1.1, 0.62, 0.46], [1.15, 1.1, 1.0], [0.9, 1.0, 1.02]] as const)
       far.push(px, -0.2, pz, pickTurn()); house(far, s, o, { w: rnd(6.4, 9), d: rnd(5.5, 6.8), floors: rnd() > 0.45 ? 4 : 3, lod: f, terrace: rnd() < 0.17, brick, tint: brick === "plaster" ? [wash[0] * q, wash[1] * q, wash[2] * q] : [rnd(0.8, 1.15), rnd(0.75, 1.02), rnd(0.72, 1)], roof: [k[0] * q, k[1] * q, k[2] * q] }); far.pop() }
-    farParts = Object.values(f).flatMap((k) => k.split(40)).flatMap((k) => k.build(scene))
+    farParts = Object.values(f).flatMap((k) => k.buildIn(scene, 90))
     far.tint = [1, 1, 1]; for (const [x, z, k] of [[25, -46, 0.62], [-36, -44, 0.55], [44, -10, 0.5]] as const) { far.push(x, 0, z, 0, k); pagoda(far, s, o, [[6, 1.2], [5, 1.1]], 2.4, [{ roof: 6.2, wall: 3.5, y: 8.4, rise: 2.4, struts: 4 }, { roof: 4.6, wall: 2.5, y: 12, rise: 2, struts: 3 }, { roof: 3, wall: 1.5, y: 14.9, rise: 2, struts: 2 }], { arcade: false }); far.pop() } }
   function pickTurn() { return Math.floor(rnd(0, 4)) * (Math.PI / 2) + rnd(-0.05, 0.05) }
   void gable; void strutAt; void keep; void tier
