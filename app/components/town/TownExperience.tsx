@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { CARDS, CHAPTERS, CONTACT, GUARDS, PROJECTS, RESUME, SKILLS } from "./content"
 import Credits from "./Credits"
-import type { Town } from "./engine"
+import type { Time, Town } from "./engine"
 import s from "./town.module.css"
 
 type Phase = "loading" | "ready" | "failed"
@@ -18,10 +18,15 @@ const Sound = ({ on }: { on: boolean }) => (
   <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.500v7h5l6.500 5.500V7L10 12.500z" fill="currentColor" />{on ? <path d="M21 11.500c2.400 2.400 2.400 6.600 0 9M24.500 8c4.400 4.400 4.400 11.600 0 16" /> : <path d="M22 12.500l7 7M29 12.500l-7 7" />}</svg>
 )
 
+const TIMES: { id: Time; label: string }[] = [{ id: "day", label: "Day" }, { id: "evening", label: "Evening" }, { id: "night", label: "Night" }]
+const Hour = ({ time }: { time: Time }) => (
+  <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{time === "day" ? <><circle cx="16" cy="16" r="5.200" fill="currentColor" /><path d="M16 4.500v3M16 24.500v3M4.500 16h3M24.500 16h3M7.900 7.900l2.100 2.100M22 22l2.100 2.100M24.100 7.900 22 10M10 22l-2.100 2.100" /></> : time === "evening" ? <><path d="M10 20.500a6 6 0 0 1 12 0z" fill="currentColor" /><path d="M4 20.500h24M8 25.500h16M16 8v3M6.500 12.500l2.200 2M25.500 12.500l-2.200 2" /></> : <path d="M25 19.500A10.500 10.500 0 0 1 12.500 7 10.500 10.500 0 1 0 25 19.500z" fill="currentColor" />}</svg>
+)
+
 export default function TownExperience({ children, displayFont }: { children: ReactNode; displayFont: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), town = useRef<Town | null>(null), card = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null)
-  const [phase, setPhase] = useState<Phase>("loading"), [progress, setProgress] = useState(0), [chapter, setChapter] = useState(0), [night, setNight] = useState(false), [sound, setSound] = useState(false), [reduced, setReduced] = useState(false), [menu, setMenu] = useState(false), [open, setOpen] = useState<string | null>(null), [credits, setCredits] = useState(false), [opened, setOpened] = useState(false), [travel, setTravel] = useState(false), [film, setFilm] = useState(false)
-  const nightRef = useRef(false), openRef = useRef<string | null>(null); nightRef.current = night; openRef.current = open
+  const [phase, setPhase] = useState<Phase>("loading"), [progress, setProgress] = useState(0), [chapter, setChapter] = useState(0), [time, setTime] = useState<Time>("evening"), [sound, setSound] = useState(false), [reduced, setReduced] = useState(false), [menu, setMenu] = useState(false), [open, setOpen] = useState<string | null>(null), [credits, setCredits] = useState(false), [opened, setOpened] = useState(false), [travel, setTravel] = useState(false), [film, setFilm] = useState(false), [told, setTold] = useState(true)
+  const night = time === "night", nightRef = useRef(false), openRef = useRef<string | null>(null); nightRef.current = night; openRef.current = open
 
   const close = useCallback(() => { setOpen(null); town.current?.focus(null); const el = opener.current; opener.current = null; el?.focus({ preventScroll: true }); if (el?.dataset.spot) setTimeout(() => { if (document.activeElement === document.body && !openRef.current) el.focus({ preventScroll: true }) }, 1400) /* marks stay hidden until the walk is back */ }, [])
   const show = useCallback((id: string) => {
@@ -35,7 +40,7 @@ export default function TownExperience({ children, displayFont }: { children: Re
 
   useEffect(() => {
     let gone = false; const still = matchMedia("(prefers-reduced-motion: reduce)").matches; setReduced(still); setOpened(still)
-    import("./engine").then(({ createTown }) => gone ? null : createTown(canvas.current!, { font: `${displayFont}, Georgia, serif`, reduced: still, coarse: matchMedia("(pointer: coarse)").matches, onProgress: (p) => !gone && setProgress(p), onChapter: setChapter, onPick: (id) => show(id), onNight: setNight, onOpened: () => setOpened(true), onTravel: setTravel }))
+    import("./engine").then(({ createTown }) => gone ? null : createTown(canvas.current!, { font: `${displayFont}, Georgia, serif`, reduced: still, coarse: matchMedia("(pointer: coarse)").matches, onProgress: (p) => !gone && setProgress(p), onChapter: setChapter, onPick: (id) => show(id), onTime: setTime, onOpened: () => setOpened(true), onTravel: setTravel }))
       .then((t) => { if (!t) return; if (gone) return t.dispose(); town.current = t; document.querySelectorAll<HTMLElement>("[data-spot]").forEach((el) => t.marker(el.dataset.spot!, el)); setPhase("ready"); if (process.env.NODE_ENV !== "production" || location.hash === "#debug") Object.assign(window, { T: t }) })
       .catch((e) => { console.error(e); if (!gone) setPhase("failed") })
     return () => { gone = true; town.current?.dispose(); town.current = null }
@@ -58,7 +63,7 @@ export default function TownExperience({ children, displayFont }: { children: Re
   // the walk by itself: stops at every place long enough to read it, lights the lamp at the end, and hands over at the first touch
   useEffect(() => {
     if (!film || travel || !opened || credits) return
-    const k = CHAPTERS[chapter], last = chapter === CHAPTERS.length - 1, id = setTimeout(() => { if (!last) town.current?.goTo(chapter + 1, true); else { town.current?.setNight(true); setFilm(false) } }, last ? 9000 : 4200 + k.text.length * 38)
+    const k = CHAPTERS[chapter], last = chapter === CHAPTERS.length - 1, id = setTimeout(() => { if (!last) town.current?.goTo(chapter + 1, true); else { town.current?.setNight(true); setTold(true); setFilm(false) } }, last ? 9000 : 4200 + k.text.length * 38)
     return () => clearTimeout(id)
   }, [film, travel, opened, credits, chapter])
   useEffect(() => {
@@ -67,13 +72,22 @@ export default function TownExperience({ children, displayFont }: { children: Re
   }, [film])
   useEffect(() => { if (phase !== "ready" || opened) return; const key = () => town.current?.hurry(); addEventListener("keydown", key); return () => removeEventListener("keydown", key) }, [phase, opened])
 
+  // the story shows at the start, in the walk that plays by itself, and when asked for; exploring puts it away
+  const telling = told || film
+  useEffect(() => { setTold(chapter === 0) }, [chapter])
+  useEffect(() => { town.current?.setRoom(telling) }, [telling, phase])
+  useEffect(() => {
+    if (phase !== "ready" || !opened) return; let x = 0, y = 0; const down = (e: PointerEvent) => { x = e.clientX; y = e.clientY }, away = (e: Event) => { if (e.target === canvas.current) setTold(false) }, drag = (e: PointerEvent) => { if (e.buttons && Math.hypot(e.clientX - x, e.clientY - y) > 8) away(e) }
+    addEventListener("pointerdown", down); addEventListener("pointermove", drag); addEventListener("wheel", away, { passive: true }); return () => { removeEventListener("pointerdown", down); removeEventListener("pointermove", drag); removeEventListener("wheel", away) }
+  }, [phase, opened])
+
   const roll = (on: boolean, then?: () => void) => { setFilm(false); setOpen(null); setMenu(false); town.current?.credits(on); setTimeout(() => { setCredits(on); then?.() }, 480) }
   const c = CHAPTERS[chapter], detail = open ? CARDS[open] : null, deck = PROJECTS.some((p) => p.id === open) ? PROJECTS : GUARDS, project = open ? deck.findIndex((p) => p.id === open) : -1, ready = phase === "ready"
-  const lampLabel = night ? "Bring back the evening sun" : "Light the lamps"
+  const lampLabel = night ? "Put out the lamps" : "Light the lamps", next = TIMES[(TIMES.findIndex((k) => k.id === time) + 1) % 3]
 
   if (phase === "failed") return <main className={s.fallback}><p>The 3D town needs WebGL, which this browser couldn’t start. Here is everything in it, as a page.</p>{children}</main>
   return (
-    <main className={s.town} data-night={night || undefined} data-still={reduced || undefined} data-opening={(ready && !opened) || undefined} data-film={film || undefined}>
+    <main className={s.town} data-night={night || undefined} data-time={time} data-still={reduced || undefined} data-opening={(ready && !opened) || undefined} data-film={film || undefined}>
       <canvas ref={canvas} className={s.canvas} aria-hidden="true" />
       <div className={s.text}>{children}</div>
 
@@ -87,7 +101,8 @@ export default function TownExperience({ children, displayFont }: { children: Re
           </nav>
           <div className={s.tools}>
             <button aria-pressed={sound} aria-label={sound ? "Turn sound off" : "Turn sound on"} title={sound ? "Turn sound off" : "Turn sound on"} onClick={() => { town.current?.sound(!sound); setSound(!sound) }}><Sound on={sound} /></button>
-            <button className={s.lampBtn} aria-pressed={night} aria-label={lampLabel} title={lampLabel} onClick={() => town.current?.setNight(!night)}><Lamp lit={night} /></button>
+            <div className={s.times} role="group" aria-label="Time of day">{TIMES.map((k) => <button key={k.id} aria-pressed={k.id === time} aria-label={k.label} title={k.label} onClick={() => town.current?.setTime(k.id)}><Hour time={k.id} /></button>)}</div>
+            <button className={s.timeNow} aria-label={`${TIMES.find((k) => k.id === time)!.label} now. Change to ${next.label.toLowerCase()}`} onClick={() => town.current?.setTime(next.id)}><Hour time={time} /></button>
             <button className={s.burger} aria-expanded={menu} aria-controls="chapters" aria-label="Menu" onClick={() => setMenu(!menu)}><i /><i /><i /></button>
           </div>
         </header>
@@ -101,15 +116,15 @@ export default function TownExperience({ children, displayFont }: { children: Re
       )}
 
       {ready && opened && !credits && !detail && (
-        <section className={s.story} data-travel={travel || undefined} key={c.id + (c.night && night ? "-lit" : "")} aria-live="polite">
-          <p className={s.nepali} lang="ne">{c.nepali}</p>
-          {chapter === 0 ? <h1>{c.title}</h1> : <h2>{c.title}</h2>}
-          <p>{night && c.night ? c.night : c.text}</p>
+        <section className={s.story} data-travel={travel || !telling || undefined} key={c.id + (c.night && night ? "-lit" : c.day && time === "day" ? "-day" : "")} aria-live="polite">
+          <button className={s.hide} aria-label="Hide the text" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setTold(false) }}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
+          <div className={s.titles}>{chapter === 0 ? <h1>{c.title}</h1> : <h2>{c.title}</h2>}<p className={s.nepali} lang="ne">{c.nepali}</p></div>
+          <p>{night && c.night ? c.night : time === "day" && c.day ? c.day : c.text}</p>
           <div className={s.actions}>
             {chapter === 0 && <><button className={s.brass} onClick={() => go(1)}>Walk in</button><button className={s.ghost} data-film onClick={() => { setFilm(true); town.current?.goTo(1, true) }}>Play the walk</button><a className={s.ghost} href={RESUME.href} download>Résumé</a></>}
             {chapter === 6 && <>{!night && <button className={s.brass} onClick={() => town.current?.setNight(true)}>Light the lamp</button>}<a className={night ? s.brass : s.ghost} href={`mailto:${CONTACT.email}`}>Email me</a><button className={s.ghost} onClick={() => show("contact")}>Other ways</button></>}
-            {chapter === 4 && <button className={s.ghost} onClick={() => show(PROJECTS[0].id)}>Take down a board</button>}
-            {chapter > 0 && chapter < 6 && <button className={s.brass} onClick={() => go(chapter + 1)}>{["", "Through the gate", "Into the courtyard", "On to the workshop", "To the temple steps", "Down to the lantern"][chapter]}</button>}
+            {chapter === 4 && <button className={s.brass} onClick={() => show(PROJECTS[0].id)}>Take down a board</button>}
+            {chapter > 0 && chapter < 6 && <button className={chapter === 4 ? s.ghost : s.brass} onClick={() => go(chapter + 1)}>{["", "Through the gate", "Into the courtyard", "On to the workshop", "To the temple steps", "Down to the lantern"][chapter]}</button>}
           </div>
           {c.hint && !(chapter === 6 && night) && <p className={s.hint}>{c.hint}</p>}
         </section>
@@ -118,8 +133,9 @@ export default function TownExperience({ children, displayFont }: { children: Re
       {detail && (
         <aside className={s.card} ref={card} tabIndex={-1} role="dialog" aria-label={detail.title} data-scroll data-turn={detail.turn || undefined} key={detail.id}>
           <button className={s.close} onClick={close} aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
-          <p className={s.kicker}>{detail.kicker}</p>
+          {detail.shot && <img className={s.shot} src={detail.shot} width={800} height={500} alt={`The first page of ${detail.title}`} />}
           <h2>{detail.title}</h2>
+          <p className={s.kicker}>{detail.kicker}</p>
           <p>{detail.text}</p>
           {detail.id === "contact" && <address><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a><a href={CONTACT.tel}>{CONTACT.phone}</a><span>{CONTACT.place}</span></address>}
           {detail.turn && <div className={s.turn}><div role="group" aria-label="Turn and zoom"><button aria-label="Turn left" onClick={() => town.current?.turn(-0.6, 0)}><Arrow /></button><button aria-label="Turn right" onClick={() => town.current?.turn(0.6, 0)}><Arrow flip /></button><button aria-label="Closer" onClick={() => town.current?.zoom(0.8)}>+</button><button aria-label="Further away" onClick={() => town.current?.zoom(1.25)}>−</button></div><span>Drag to turn, scroll or pinch to zoom</span></div>}
@@ -133,8 +149,9 @@ export default function TownExperience({ children, displayFont }: { children: Re
         </aside>
       )}
 
-      {ready && opened && !credits && (film ? <button className={s.skip} data-film onClick={() => setFilm(false)}>Stop here</button> : <button className={s.skip} onClick={() => roll(true)}>{chapter === 6 && night ? "Roll the credits" : "Skip to credits"}</button>)}
-      {credits && <Credits reduced={reduced} onClose={() => roll(false)} onReplay={() => roll(false, () => { town.current?.setNight(false); town.current?.replay(); setChapter(0); setOpened(reduced) })} onContact={() => roll(false, () => { town.current?.jump(town.current.stops[6]); setChapter(6); show("contact") })} />}
+      {ready && opened && !credits && !detail && !telling && !travel && <button className={s.read} onClick={() => setTold(true)}>Read about this place</button>}
+      {ready && opened && !credits && !detail && (film ? <button className={s.skip} data-film onClick={() => setFilm(false)}>Stop here</button> : <button className={s.skip} onClick={() => roll(true)}>{chapter === 6 && night ? "Roll the credits" : "Skip to credits"}</button>)}
+      {credits && <Credits reduced={reduced} onClose={() => roll(false)} onReplay={() => roll(false, () => { town.current?.setTime("evening"); town.current?.replay(); setChapter(0); setTold(true); setOpened(reduced) })} onContact={() => roll(false, () => { town.current?.jump(town.current.stops[6]); setChapter(6); show("contact") })} />}
 
       <div className={s.loader} data-done={ready || undefined} role="status" aria-label={ready ? undefined : `Loading, ${Math.round(progress * 100)} percent`}>
         <div style={{ ["--p" as string]: progress }}><Lamp lit /><p className={s.loadName}>Sameer Baiju</p><p>{LINES[Math.min(3, Math.floor(progress * 4))]}</p><i /></div>
