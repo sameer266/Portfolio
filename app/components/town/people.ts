@@ -4,10 +4,11 @@ import type { V3 } from "./kit"
 import { U, weather, type Assets } from "./materials"
 import { blend, Body, pose, readMotion, Rig, type Clip, type Kind, type Manner, type Pose } from "./rig"
 import { FIG } from "./trees"
+import { CARVER, tools } from "./craft"
 
 // ---------- where people can walk ----------
 /** things in the way. Circles: x, z, radius. Boxes: x0, x1, z0, z1 */
-const ROUND = [[FIG.x, FIG.z, 2.05], [4.6, 4.4, 1.55], [-1.6, 3.6, 2.5], [8.6, -4.2, 0.9], [-13.2, -5.1, 1.0], [-0.8, -5.1, 1.0], [-13.5, 5.9, 1.55], [-12.2, 7.2, 0.6], [15.6, -8.6, 0.8], [13.4, -10.2, 0.9], [12.3, 14.3, 1.0], [2.2, 32.2, 0.6], [2.3, 40, 0.6], [-2.05, 28.5, 0.6], [-3.3, -4.2, 0.4]] as const
+const ROUND = [[FIG.x, FIG.z, 2.05], [4.6, 4.4, 1.55], [-1.6, 3.6, 2.5], [8.6, -4.2, 0.9], [-13.2, -5.1, 1.0], [-0.8, -5.1, 1.0], [-13.5, 5.9, 1.55], [-12.2, 7.2, 0.6], [15.6, -8.6, 0.8], [CARVER.x, CARVER.z + 0.4, 1.3], [13.4, -10.2, 0.9], [12.3, 14.3, 1.0], [2.2, 32.2, 0.6], [2.3, 40, 0.6], [-2.05, 28.5, 0.6], [-3.3, -4.2, 0.4]] as const
 const BOXES = [[-10.8, -3.2, -20, -3.2], [-17.1, 3.1, -20, -5.8], [3.6, 18, -20, -10.2], [-13.4, -7.8, -0.4, 3.8], [10.4, 18, 2, 14.2], [10.4, 18, 14, 20], [2.4, 6, 3, 9.2]] as const
 const CELL = 0.4, GX = -15.6, GZ = -10.4, NX = 78, NZ = 143
 const inside = (x: number, z: number) => (z < 19.2 ? x > -15.2 && x < 15.2 && z > -10.2 : x > -1.5 && x < 1.6 && z < 46.5)
@@ -44,15 +45,13 @@ class Shade {
 const t = new THREE.Vector3(), t2 = new THREE.Vector3(), m = new THREE.Matrix4()
 
 // ---------- people ----------
-/** a shorter stride: the legs swing less from the hip, but the knees still lift the feet clear of the ground */
-function shorten(p: Pose, k: number, wide: number) {
-  for (const i of [36, 45]) { const a = Math.atan2(p[i + 2], -p[i + 1]), b = Math.atan2(p[i + 5], -p[i + 4]), swing = ((a + b) / 2) * k, knee = ((a - b) / 2) * Math.min(1.05, 0.45 + 0.6 * k), foot = Math.atan2(p[i + 8], -p[i + 7]) - b, x = [p[i], p[i + 3], p[i + 6]]; [swing + knee, swing - knee, swing - knee + foot].forEach((q, j) => { const s = x[j] * wide, l = Math.sqrt(1 - s * s), o = i + j * 3; p[o] = s; p[o + 1] = -Math.cos(q) * l; p[o + 2] = Math.sin(q) * l }) }
-}
+/** when the left heel lands in each captured walk, as a part of its round: arms and hips keep time with the feet */
+const LANDS: Record<string, number> = { walk: 0.578, stroll: 0.824 }
 type Doing = "stand" | "walk" | "greet" | "talk" | "part"
 type Look = { white: V3; dark: number; size: number }
 class Person {
   readonly body: Body; readonly group = new THREE.Group(); readonly near: THREE.SkinnedMesh; readonly far: THREE.SkinnedMesh; readonly shade: THREE.SkinnedMesh
-  x = 0; z = 0; vx = 0; vz = 0; face = 0; doing: Doing = "stand"; left = 0; way: number[][] = []; look = [0, 0]; friend: Person | null = null; /** speaks first, and uses the first of the two captured parts */ first = false; rest = 0; stuck = 0; greeted = 0; private distant = false
+  x = 0; z = 0; vx = 0; vz = 0; face = 0; doing: Doing = "stand"; left = 0; way: number[][] = []; look = [0, 0]; friend: Person | null = null; /** speaks first, and uses the first of the two captured parts */ first = false; rest = 0; stuck = 0; greeted = 0; /** the carver's mallet and chisel */ kit: ReturnType<typeof tools> | null = null; private distant = false
   private step: number; private moving = 0; private talk = 0; private time: number; private turn = 0; private nod = 0; private root = new THREE.Vector3(); private swing = new THREE.Vector3(); private push = new THREE.Vector3(); private a = pose(); private b = pose(); private lastX = 0; private lastZ = 0; private lastFace = 0
   private how: Manner = { namaste: 0, yaw: 0, pitch: 0, bow: 0, gesture: 0, cloth: new THREE.Vector3(), breath: 0 }
   constructor(readonly rig: Rig, l: Look, read: (u: number, v: number) => number, x: number, z: number, readonly pace: number, readonly clips: Record<string, Clip>, readonly seed: number, readonly fixed = false) {
@@ -67,21 +66,23 @@ class Person {
   private speaks(T: number) { const f = this.friend, s = f && this.first ? this.seed : f ? f.seed : this.seed, k = 0.5 + 0.5 * Math.sin(T * 0.62 + s * 3) + 0.25 * Math.sin(T * 1.31 + s); return THREE.MathUtils.smoothstep(this.first || !f ? k : 1.1 - k, 0.35, 0.75) }
   /** puts the body where it is, in the pose of the moment */
   show(T: number, dt: number, ground: number, eye: THREE.Vector3) {
-    const { clips, a, b, how } = this, walk = clips[this.seed % 2 ? "walk" : "stroll"], talk = clips[this.first ? "talkA" : "talkB"], v = Math.hypot(this.vx, this.vz), ease = (k: number) => 1 - Math.exp(-dt * k), size = this.group.scale.x
-    this.moving += ((this.seated ? 0 : THREE.MathUtils.smoothstep(v, 0.03, 0.3)) - this.moving) * ease(6); const stride = Math.sqrt(Math.min(1.15, Math.max(0.35, v / 0.95))) * this.rig.f.step
+    const { clips, a, b, how } = this, gait = this.seed % 2 ? "walk" : "stroll", walk = clips[gait], talk = clips[this.first ? "talkA" : "talkB"], v = Math.hypot(this.vx, this.vz), ease = (k: number) => 1 - Math.exp(-dt * k), size = this.group.scale.x
+    this.moving += ((this.seated ? 0 : THREE.MathUtils.smoothstep(v, 0.03, 0.3)) - this.moving) * ease(6); const stride = 1.15 * Math.pow(Math.max(0.12, v), 0.6) * this.rig.f.step * (this.rig.leg / 0.82)
     // feet and ground go at the same speed: the step advances by the distance really covered
-    const full = walk.stride * (this.rig.leg / 0.82) * size * stride; this.step += (v * dt) / Math.max(0.2, full); this.time += dt
-    talk.read(this.time * 0.92, a); if (this.moving > 0.001) { walk.read(this.step * walk.secs, b); shorten(b, stride, this.woman ? 0.4 : 0.8); blend(a, a, b, this.moving) }
-    const speaking = this.doing === "talk" || (this.seated && this.friend) ? this.speaks(T) : 0; this.talk += (speaking - this.talk) * ease(2.2); how.gesture += ((this.moving > 0.5 ? 1 : this.doing === "talk" ? 0.12 + 0.88 * this.talk : this.seated ? this.talk : 0) - how.gesture) * ease(3)
+    this.step += (v * dt) / (stride * size); this.time += dt
+    talk.read(this.time * 0.92, a); if (this.moving > 0.001) { walk.read(this.step * walk.secs, b); this.body.walk(b, this.step - LANDS[gait], stride); blend(a, a, b, this.moving) }
+    const speaking = this.doing === "talk" || (this.seated && this.friend) ? this.speaks(T) : 0; this.talk += (speaking - this.talk) * ease(2.2); how.gesture += ((this.moving > 0.5 ? Math.min(0.85, 0.75 * stride) : this.doing === "talk" ? 0.12 + 0.88 * this.talk : this.seated ? this.talk : 0) - how.gesture) * ease(3)
     how.namaste += ((this.greeted > 0 ? 1 : 0) - how.namaste) * ease(4.2); how.breath = Math.sin(T * 1.5 + this.seed)
     // eyes: on the friend, on the visitor if close, else on the road or idly about
     const near = Math.hypot(eye.x - this.x, eye.z - this.z), at = this.friend ? this.side(this.friend.x, this.friend.z) : near < 4.2 && eye.y < 3 ? this.side(eye.x, eye.z) : this.moving > 0.5 ? 0.25 * Math.sin(T * 0.31 + this.seed * 2) : 0.55 * Math.sin(T * 0.23 + this.seed) * THREE.MathUtils.smoothstep(Math.sin(T * 0.37 + this.seed * 3), -0.2, 0.6)
     this.turn += (THREE.MathUtils.clamp(Math.abs(at) > 2 ? 0 : at, -1.05, 1.05) - this.turn) * ease(2.8); how.yaw = this.turn; const f = this.friend, up = f && this.seated !== f.seated ? (this.seated ? 0.35 : -0.35) : 0; this.nod += ((this.doing === "talk" && this.talk < 0.4 ? 0.07 * Math.max(0, Math.sin(T * 4.1 + this.seed)) * Math.max(0, Math.sin(T * 0.7 + this.seed)) : 0) - this.nod) * ease(9); how.pitch = up - this.nod; how.bow = how.namaste * 0.17
+    // the carver: a few strokes, then a look at the work; he stops for a greeting
+    if (this.kit) { const c = T % 7.5, on = c < 5.2 && how.namaste < 0.05, h = (T * 1.75) % 1; how.craft = how.namaste > 0.3 ? undefined : on ? (h < 0.72 ? THREE.MathUtils.smoothstep(h, 0, 0.6) : 1 - (h - 0.72) / 0.28) : 0.12; how.gesture = 0; if (how.namaste < 0.05) { how.yaw *= on ? 0.15 : 0.5; how.pitch = on ? -0.42 : -0.22; how.bow = 0.16 } }
     // hems and shawls: a weight on a spring, pulled by every start, stop, turn and gust
     if (dt > 0) { const ax = (this.x - this.lastX) / dt, az = (this.z - this.lastZ) / dt, c = Math.cos(this.face), s = Math.sin(this.face), gust = U.wind.value * (0.5 + 0.5 * Math.sin(T * 1.1 + this.x * 0.3)) * (0.6 + 0.4 * Math.sin(T * 2.7 + this.z)), lx = c * ax - s * az, lz = s * ax + c * az; let spin = this.face - this.lastFace; spin = Math.atan2(Math.sin(spin), Math.cos(spin)) / dt
       const wx = 0.94 * gust, wz = 0.34 * gust, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; t.set(-lx * 0.07 - spin * 0.02 + (c * wx - s * wz) * 0.07, 0, -lz * 0.075 + (s * wx + c * wz) * 0.07); for (let i = 0; i < n; i++) { this.push.addScaledVector(t2.copy(t).sub(this.swing).multiplyScalar(58), h).multiplyScalar(Math.exp(-h * 5.5)); this.swing.addScaledVector(this.push, h) } this.swing.clampLength(0, 0.16); how.cloth.copy(this.swing); how.cloth.y = this.swing.length() * 0.3 }
     this.lastX = this.x; this.lastZ = this.z; this.lastFace = this.face
-    this.body.solve(a, how, this.root); this.group.position.set(this.x, ground, this.z); this.group.rotation.y = this.face; this.shade.position.copy(this.group.position); this.shade.rotation.y = this.face; this.group.updateMatrixWorld(); this.shade.updateMatrixWorld()
+    this.body.solve(a, how, this.root); if (this.kit) { this.body.hold(this.kit.mallet, "R"); this.body.hold(this.kit.chisel, "L"); this.kit.mallet.visible = this.kit.chisel.visible = how.craft !== undefined } this.group.position.set(this.x, ground, this.z); this.group.rotation.y = this.face; this.shade.position.copy(this.group.position); this.shade.rotation.y = this.face; this.group.updateMatrixWorld(); this.shade.updateMatrixWorld()
     const d = Math.hypot(near, eye.y - 1); if (d > 13.5) this.distant = true; else if (d < 12) this.distant = false; this.near.visible = !this.distant; this.far.visible = this.distant
   }
 }
@@ -98,6 +99,7 @@ export function buildPeople(scene: THREE.Scene, A: Assets, tier: number) {
   const add = (k: Kind, x: number, z: number, face: number, y = 0, fixed = false) => { const { rig, read } = kind(k), i = all.length, p = new Person(rig, { white: k === "man_walk" || k === "seated_man" ? CLOTH[(i * 5) % 6] : [1, 1, 1].map(() => rnd(0.9, 1.04)) as V3, dark: rnd(0.75, 1.5), size: rnd(0.955, 1.045) }, read, x, z, k === "man_walk" ? rnd(0.88, 1.12) : k === "woman" ? rnd(0.66, 0.8) : rnd(0.58, 0.68), clips, i + 1, fixed); p.face = face; heights.set(p, y); all.push(p); scene.add(p.group); shade.scene.add(p.shade); p.shade.material = shade.mat; return p }, heights = new Map<Person, number>(), pair = (a: Person, b: Person, secs: number) => { a.friend = b; b.friend = a; a.first = true; b.first = false; a.doing = b.doing = "talk"; a.left = b.left = secs }
   // those who sit, talking to whoever sits next to them
   const e1 = add("seated_man", -14.2, -6.68, 0.25, 1.12, true), e2 = add("seated_woman", -15.15, -6.68, -0.1, 1.12, true); pair(e1, e2, 1e9)
+  { const s0 = s, c = add("seated_man", CARVER.x, CARVER.z, CARVER.face, 0, true); s = s0; c.kit = tools(); c.group.add(c.kit.mallet, c.kit.chisel) }
   add("seated_man", 13.4, -10.2, -0.3, 0, true); add("seated_woman", 12.3, 14.3, -1.2, 0, true)
   const yard = add("seated_woman", -35.7, 8.6, 1.3, 0, true)
   // the courtyard: a neighbour has come in for a word

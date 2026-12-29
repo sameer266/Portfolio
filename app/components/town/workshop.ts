@@ -6,7 +6,7 @@ import type { Batch, V3 } from "./kit"
 
 const W = 512, H = 272, COLS = 3 // one cell of the picture, and how many side by side
 const GOLD = "#c3b193", CREAM = "#ece2cd" // the two tones of lime
-const TIMBER = ["#4e3526", "#5a3e2b", "#463024", "#553829"]
+const TIMBER = ["#66462f", "#714d34", "#5c412d", "#6b4831"]
 
 type Pen = CanvasRenderingContext2D
 /** drawn about (0, 0), inside a circle of radius 46 */
@@ -48,7 +48,7 @@ export const BOARD = { w: 1.72, h: 0.914 }
 export function buildWorkshop(scene: THREE.Object3D, b: Batch, planks: THREE.MeshStandardMaterial, font: string): Board[] {
   const wood = (planks.map as THREE.Texture).image as CanvasImageSource, sheet = (k: number, cut: boolean) => { const c = document.createElement("canvas"); c.width = COLS * W * k; c.height = 4 * H * k; const q = c.getContext("2d")!; q.scale(k, k); const t = new THREE.CanvasTexture(c), draw = () => { carve(q, font, wood, cut); t.needsUpdate = true }; t.anisotropy = 8; draw(); return { t, draw } }
   const face = sheet(2, false), cut = sheet(2, true); face.t.colorSpace = THREE.SRGBColorSpace; document.fonts?.load(`40px ${font}`).then(() => { face.draw(); cut.draw() }).catch(() => {})
-  const mat = new THREE.MeshStandardMaterial({ map: face.t, bumpMap: cut.t, bumpScale: 3, roughness: 0.8, emissive: 0xffffff, emissiveMap: face.t, emissiveIntensity: 0.16 }), boards: Board[] = [], pos: number[] = [], nor: number[] = [], uv: number[] = [], pitch = 1.9, { w, h } = BOARD
+  const mat = new THREE.MeshStandardMaterial({ map: face.t, bumpMap: cut.t, bumpScale: 3, roughness: 0.8, emissive: 0xffffff, emissiveMap: face.t, emissiveIntensity: 0.3 }), boards: Board[] = [], pos: number[] = [], nor: number[] = [], uv: number[] = [], pitch = 1.9, { w, h } = BOARD
   // two rails to hang from, and a bench that the lower row leans against
   for (const y of [2.5, 1.44]) b.box("wood", -5.75, 5.75, y - 0.04, y + 0.03, 0.0, 0.07); b.box("planks", -5.8, 5.8, 0.46, 0.53, -0.02, 0.5, "", [0.7, 1]); for (let i = 0; i < 7; i++) b.box("wood", -5.7 + i * 1.88, -5.6 + i * 1.88, 0.2, 0.46, 0.04, 0.44)
   PROJECTS.forEach((p, i) => {
@@ -56,6 +56,8 @@ export function buildWorkshop(scene: THREE.Object3D, b: Batch, planks: THREE.Mes
     const n = new THREE.Vector3(0, 0, 1).transformDirection(b.m), P = (a: number, c: number, d: number): V3 => new THREE.Vector3(a, c, d).applyMatrix4(b.m).toArray() as V3, v = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
     for (const k of [0, 1, 2, 0, 2, 3]) { const [s, t] = v[k]; pos.push(...P((s * w) / 2, (t * h) / 2, 0.03)); nor.push(n.x, n.y, n.z); uv.push(((i % COLS) + (s + 1) / 2) / COLS, 1 - (Math.floor(i / COLS) + (1 - t) / 2) / 4) }
     b.box("planks", -w / 2, w / 2, -h / 2, h / 2, -0.03, 0.028, "Z", [0.7, 1]); if (!low) for (const k of [-1, 1]) b.box("wood", k * w * 0.36 - 0.012, k * w * 0.36 + 0.012, h / 2 - 0.02, h / 2 + 0.09, -0.012, 0.012, "", [0.5, 0.6])
+    // a beaded moulding round each board
+    const t0 = b.tint; b.tint = [1.7, 1.45, 1.2]; for (const k of [-1, 1]) { const y = k * (h / 2 + 0.012), e = k * (w / 2 + 0.02); b.frieze("rope", -w / 2 - 0.045, w / 2 + 0.045, y - 0.024, y + 0.024, -0.03, 0.055); b.jamb("rope", e - 0.026, e + 0.026, -h / 2, h / 2, -0.03, 0.05) } b.tint = t0
     boards.push({ id: p.id, title: p.title, at: P(0, 0, 0.04), cam: P(0.02, 0.03, 2.3), ry: Math.atan2(n.x, n.z) }); b.pop()
   })
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return boards

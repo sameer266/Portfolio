@@ -2,6 +2,7 @@
 import * as THREE from "three"
 import { U, weather, type Assets } from "./materials"
 import { rnd } from "./kit"
+import { buildHills } from "./hills"
 
 export const SUN = new THREE.Vector3(52, 23, 17).normalize(), MOON = new THREE.Vector3(-26, 40, -34).normalize(), /** high sun, from the south-east */ NOON = new THREE.Vector3(25, 50, 33).normalize()
 /** where the moon is drawn: above the snow peaks, a little lower than the light it casts */
@@ -58,9 +59,9 @@ export function buildSky(scene: THREE.Scene, A: Assets, tier: number) {
   scene.fog = new THREE.FogExp2(0xd9c6b0, 0.0024)
   // terraced fields
   const N = tier > 1 ? 170 : 130, g = new THREE.PlaneGeometry(860, 860, N, N); g.rotateX(-Math.PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3)
-  for (let i = 0; i < p.count; i++) p.setY(i, land(p.getX(i), p.getZ(i) - 60)); g.computeVertexNormals(); const nn = g.attributes.normal, uv = g.attributes.uv
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) - 60; p.setY(i, land(x, z) - 40 * THREE.MathUtils.smoothstep(Math.hypot(x, z + 40), 300, 330) /* the hills take over from here */) } g.computeVertexNormals(); const nn = g.attributes.normal, uv = g.attributes.uv
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); col.set([1, 1, 1].map((k) => k * (nn.getY(i) < 0.9 ? 0.65 : 1)), i * 3); uv.setXY(i, x / 9, z / 9) } g.setAttribute("color", new THREE.BufferAttribute(col, 3))
-  const hills = new THREE.Mesh(g, weather(new THREE.MeshStandardMaterial({ map: A.ground.hill[0], normalMap: A.ground.hill[1], vertexColors: true, roughness: 1 }), { macro: 0.35, fields: true })); hills.position.set(0, -0.15, -60); hills.receiveShadow = false; scene.add(hills)
+  const hills = new THREE.Mesh(g, weather(new THREE.MeshStandardMaterial({ map: A.ground.hill[0], normalMap: A.ground.hill[1], vertexColors: true, roughness: 1 }), { macro: 0.35, fields: true })); hills.position.set(0, -0.15, -60); hills.receiveShadow = false; scene.add(hills); const ridges = buildHills(scene, A, tier, land)
   // sun and moon share one shadow light
   const sun = new THREE.DirectionalLight(0xffd9b0, 5.4); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier > 1 ? 4096 : 2048); const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 40; sc.bottom = -40; sc.near = 10; sc.far = 190; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.autoUpdate = false; sun.target.position.set(0, 0, 2); scene.add(sun, sun.target)
   const fill = new THREE.HemisphereLight(0xbcd3ee, 0x8a5b3c, 0.55); scene.add(fill)
@@ -69,7 +70,7 @@ export function buildSky(scene: THREE.Scene, A: Assets, tier: number) {
   for (const [z, y, w, h] of [[-105, 8, 420, 18], [-160, 12, 560, 24], [-230, 19, 760, 32]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mm); m.position.set(rnd(-20, 20), y, z); m.renderOrder = 2; scene.add(m); mist.push(m) }
   const day = new THREE.Color(0xffbd80), late = new THREE.Color(0xff8f55), moon = new THREE.Color(0xaebfdd), hd = new THREE.Color(0xb0b8d2), hn = new THREE.Color(0x36466a), gd = new THREE.Color(0x9c7458), gn = new THREE.Color(0x1a1a24), white = new THREE.Color(0xfff0dc), blue = new THREE.Color(0xb4cdf0), bounce = new THREE.Color(0xa48c74); let side = -1
   return {
-    sun, fill, hills, mist,
+    sun, fill, hills, mist, ridges,
     /** n: 0 sun, 1 night. d: 0 evening, 1 the middle of the day */
     set(n: number, d = 0) {
       U.night.value = n; U.day.value = d; (scene.fog as THREE.FogExp2).color.lerpColors(TONE.fogDay, TONE.fogNoon, d).lerp(TONE.fogNight, n); (scene.fog as THREE.FogExp2).density = lerp(lerp(0.0017, 0.0012, d), 0.0036, n); const k = n > 0.5 ? 1 : d > 0.5 ? 2 : 0, dim = Math.pow(Math.abs(n * 2 - 1), 0.9) * (k === 1 ? 1 : Math.pow(Math.abs(d * 2 - 1), 0.6)) // the light goes down before it changes sides

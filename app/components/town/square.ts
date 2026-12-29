@@ -2,6 +2,7 @@
 import * as THREE from "three"
 import { Batch, Stamp, caps, doorway, gable, house, pagoda, peacockFrame, pickOne, post, farBay, farCloth, farDoor, farWindow, reseed, seedNow, rnd, san, slope, small, strutAt, tiki, type Far, type House, type Mat, type Openings, type Stamps } from "./kit"
 import { nyatapola } from "./nyatapola"
+import { buildCraft } from "./craft"
 import { buildWorkshop } from "./workshop"
 import { buildChaitya } from "./chaitya"
 import { goldenGate } from "./gate"
@@ -79,7 +80,7 @@ export function buildSquare(scene: THREE.Object3D, A: Assets, tier: number, font
   function pickTurn() { return Math.floor(rnd(0, 4)) * (Math.PI / 2) + rnd(-0.05, 0.05) }
   void gable; void strutAt; void keep; void tier
 
-  const mark = seedNow(); b.push(WORKSHOP.x, 0, WORKSHOP.z, W); const boards = buildWorkshop(scene, b, A.mats.planks as THREE.MeshStandardMaterial, font); b.pop(); reseed(mark)
+  const mark = seedNow(); b.push(WORKSHOP.x, 0, WORKSHOP.z, W); const boards = buildWorkshop(scene, b, A.mats.planks as THREE.MeshStandardMaterial, font); buildCraft(scene, b); b.pop(); reseed(mark)
   const stupa = buildChaitya(A, scene), open = [...stupa.meshes, ...ground.build(M, scene), ...far.build(M, scene), ...farParts, ...gate.meshes] /* what stays when the gate is looked at alone */, meshes = [...b.build(M, scene), ...open, ...[...Object.values(o), ...Object.values(s), peacock, torana].flatMap((k) => (k as Stamp).build(scene))]
   // where a guardian is brought down to be looked at from every side; hidden until then, one metre square and stretched to fit
   const stage = new THREE.Group(), sb = new Batch(); sb.box("stone", -0.5, 0.5, -0.1, 0.36, -0.5, 0.5, "y", [0.72, 1]); sb.box("stone", -0.53, 0.53, 0.36, 0.5, -0.53, 0.53, "y"); sb.box("stone", -0.53, 0.53, -0.1, 0.1, -0.53, 0.53, "y", [0.7, 0.85]); stage.add(...sb.build(M, scene)); stage.position.set(TEMPLE.x, 0, -0.6); stage.visible = false; scene.add(stage)
