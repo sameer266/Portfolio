@@ -1,12 +1,12 @@
 // Newar building kit. Metres, y up. Every builder draws in local space with the facade at z = 0, facing +z.
 import * as THREE from "three"
 
-export type Mat = "brick" | "oldbrick" | "dachi" | "carve" | "lattice" | "wood" | "planks" | "tile" | "paving" | "stone" | "granite" | "rock" | "plaster" | "brass" | "gold" | "glaze" | "glow" | "cloth" | "red" | "white" | "ochre"
+export type Mat = "facade" | "sign" | "brick" | "oldbrick" | "dachi" | "carve" | "lattice" | "wood" | "planks" | "tile" | "paving" | "stone" | "granite" | "rock" | "plaster" | "brass" | "gold" | "glaze" | "glow" | "cloth" | "red" | "white" | "lime" | "ochre"
 export type V3 = [number, number, number]
 type Buf = { p: number[]; n: number[]; u: number[]; c: number[] }
 
 // metres covered by one copy of each texture
-const TILE: Partial<Record<Mat, number>> = { brick: 1.0, oldbrick: 1.25, dachi: 1.05, glaze: 0.8, wood: 0.9, planks: 1.6, paving: 1.68, stone: 3, rock: 1.8, plaster: 2, carve: 1.1, lattice: 0.62 }
+const TILE: Partial<Record<Mat, number>> = { brick: 1.0, oldbrick: 1.25, facade: 1.25, dachi: 1.05, glaze: 0.8, wood: 0.9, planks: 1.6, paving: 1.68, stone: 3, rock: 1.8, plaster: 2, lime: 2, carve: 1.1, lattice: 0.62 }
 // rows of the carved texture, bottom to top
 export const BAND = { niches: [0.012, 0.24], rope: [0.262, 0.488], vine: [0.512, 0.738], petals: [0.765, 0.985] } as const
 export type Band = keyof typeof BAND
@@ -60,15 +60,21 @@ export class Batch {
     const p = e.attributes.position, n = e.attributes.normal, u = e.attributes.uv, k = e.attributes.color, o = this.get(mat); for (let i = 0; i < p.count; i++) { A.fromBufferAttribute(p, i).applyMatrix4(M); B.fromBufferAttribute(n, i).applyMatrix3(NM).normalize(); o.p.push(A.x, A.y, A.z); o.n.push(B.x, B.y, B.z); o.u.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0); if (k) o.c.push(k.getX(i) * this.tint[0], k.getY(i) * this.tint[1], k.getZ(i) * this.tint[2]); else o.c.push(...this.tint) }
   }
   build(mats: Record<Mat, THREE.Material>, parent: THREE.Object3D) {
-    // one mesh per material and block, so blocks off screen are skipped: 22 m where there is much to draw, 66 m where there is less, and one for the whole town where there is hardly any, as every mesh costs time of its own
-    const out: THREE.Mesh[] = []; for (const [k, all] of this.buf) for (const b of all.p.length < 9 * 6000 ? [all] : roomy(all).flatMap((c) => (c.p.length > 9 * 2500 ? [...blocks(c, 22)] : [c]))) { const g = toGeometry(b), m = new THREE.Mesh(g, mats[k]); m.name = k; m.castShadow = k !== "glow"; m.receiveShadow = true; m.matrixAutoUpdate = false; parent.add(m); out.push(m) } this.buf.clear(); return out
+    // one mesh per material and block, so blocks off screen are skipped: small where there is much to draw, large where there is little, as every mesh costs time of its own
+    const out: THREE.Mesh[] = []; for (const [k, all] of this.buf) { for (const ids of cut(all, Array.from({ length: all.p.length / 9 }, (_, i) => i), 528)) { const g = new THREE.BufferGeometry().setAttribute("position", some(all.p, ids, 9)).setAttribute("normal", some(all.n, ids, 9)).setAttribute("uv", some(all.u, ids, 6)).setAttribute("color", some(all.c, ids, 9)), m = new THREE.Mesh(g, mats[k]); m.name = k; m.castShadow = k !== "glow"; m.receiveShadow = true; m.matrixAutoUpdate = false; parent.add(m); out.push(m) } this.buf.delete(k) /* gives the memory back before the next one */ } return out
   }
 }
-const blocks = (b: Buf, size: number) => { const m = new Map<string, Buf>(); for (let i = 0; i < b.p.length; i += 9) { const k = `${Math.round((b.p[i] + b.p[i + 3] + b.p[i + 6]) / 3 / size)},${Math.round((b.p[i + 2] + b.p[i + 5] + b.p[i + 8]) / 3 / size)}`; let o = m.get(k); if (!o) m.set(k, (o = { p: [], n: [], u: [], c: [] })); for (let j = 0; j < 9; j++) { o.p.push(b.p[i + j]); o.n.push(b.n[i + j]); o.c.push(b.c[i + j]) } const u = (i / 9) * 6; for (let j = 0; j < 6; j++) o.u.push(b.u[u + j]) } return m.values() }
-/** blocks of 66 m, or more if they would hold next to nothing */
-const roomy = (b: Buf) => { let q = [...blocks(b, 66)]; for (let s = 132; s < 400 && b.p.length / 9 / q.length < 2500; s *= 2) q = [...blocks(b, s)]; return q }
+/** sorts the triangles `ids` of b into square blocks; only their numbers are moved about, the triangles stay where they are */
+const blocks = (b: Buf, ids: number[], size: number) => { const m = new Map<string, number[]>(), p = b.p; for (const t of ids) { const i = t * 9, k = `${Math.round((p[i] + p[i + 3] + p[i + 6]) / 3 / size)},${Math.round((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / size)}`, o = m.get(k); if (o) o.push(t); else m.set(k, [t]) } return m.values() }
+/** halved again and again, down to about 16 m, until a piece holds no more than 5000 triangles */
+const cut = (b: Buf, ids: number[], size: number): number[][] => (ids.length < 5000 || size < 32 ? [ids] : [...blocks(b, ids, size / 2)].flatMap((c) => cut(b, c, size / 2)))
+/** the triangles `ids` of b, as numbers for the graphics card */
+const some = (a: number[], ids: number[], per: number) => { const o = new Float32Array(ids.length * per); let n = 0; for (const t of ids) for (let i = t * per, e = i + per; i < e; i++) o[n++] = a[i]; return new THREE.BufferAttribute(o, per / 3) }
 const flat = (g: THREE.BufferGeometry) => { const e = g.toNonIndexed(); e.computeVertexNormals(); return e }
 const toGeometry = (b: Buf) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3)); return g }
+
+/** plain coloured things (cloth, tin, plaster) are mixed as they look in the hand; beside sooty brick under a low sun they need to be darker. Dims what f draws */
+export function dim(b: Batch, k: number, f: () => void) { const M: Mat[] = ["cloth", "white"], from = M.map((m) => b.buf.get(m)?.c.length ?? 0); f(); M.forEach((m, i) => { const c = b.buf.get(m)?.c; if (c) for (let j = from[i]; j < c.length; j++) c[j] *= k }) }
 
 /** A part modelled once and drawn many times. */
 export class Stamp {
@@ -119,12 +125,12 @@ export function san(b: Batch, bays = 3, bw = 0.62, h = 1.18) {
 export function peacockFrame(b: Batch) { b.quad("glow", [-0.31, 0.44, 0.02], [0.31, 0.44, 0.02], [0.31, 1.07, 0.02], [-0.31, 1.07, 0.02], [0, 0, 1, 0, 1, 1, 0, 1]) }
 /** low arched doorway with a stepped, carved surround */
 export function doorway(b: Batch, w = 0.95, h = 1.85, open = false) {
-  slab(b, -w / 2, w / 2, 0, h, open ? -0.3 : -0.08); if (!open) { for (const s of [0, 1]) b.box("planks", -w / 2 + s * (w / 2) + 0.01, s * (w / 2) - 0.01, 0, h, -0.06, 0.0); for (const y of [0.35, 1.0, 1.55]) b.box("brass", -w / 2 + 0.05, w / 2 - 0.05, y, y + 0.035, 0, 0.012) }
+  slab(b, -w / 2, w / 2, 0, h, open ? -0.3 : -0.08); if (!open) { for (const s of [0, 1]) b.box("planks", -w / 2 + s * (w / 2) + 0.01, s * (w / 2) - 0.01, 0, h, -0.06, 0.012 /* a little before the wall, or the two flicker */); b.box("wood", -0.03, 0.03, 0, h, -0.06, 0.006, "zyY", [0.3, 0.3]) /* dark between the leaves */; for (const y of [0.35, 1.0, 1.55]) b.box("wood", -w / 2 + 0.03, w / 2 - 0.03, y, y + 0.06, 0.01, 0.026) }
   b.push(0, 0.1); surround(b, w, h - 0.1, 1.15); b.pop(); b.box("stone", -w / 2 - 0.35, w / 2 + 0.35, -0.02, 0.1, -0.05, 0.42)
 }
 /** turned and carved post with a bracket capital, for arcades */
 export function post(b: Batch, h = 2.1, r = 0.095) {
-  b.box("stone", -r * 1.7, r * 1.7, 0, 0.14, -r * 1.7, r * 1.7); const t0 = b.tint; b.tint = [2.3, 2.1, 1.9]; b.lathe("wood", [[r * 1.25, 0.14], [r * 1.25, 0.4], [r * 0.95, 0.44], [r * 1.1, 0.5], [r * 0.85, 0.56], [r * 0.82, h * 0.52]], 4, 0, 0, 0, true); b.tint = t0
+  b.box("stone", -r * 1.7, r * 1.7, 0, 0.14, -r * 1.7, r * 1.7); const t0 = b.tint; b.tint = [1.25, 1.15, 1.05]; b.lathe("planks", [[r * 1.25, 0.14], [r * 1.25, 0.4], [r * 0.95, 0.44], [r * 1.1, 0.5], [r * 0.85, 0.56], [r * 0.82, h * 0.52]], 4, 0, 0, 0, true); b.tint = t0
   const c = (y0: number, y1: number, q: number, band: Band) => b.frieze(band, -q, q, y0, y1, -q, q, true); c(h * 0.52, h * 0.6, r * 1.12, "rope"); c(h * 0.6, h * 0.74, r * 0.98, "vine"); c(h * 0.74, h * 0.8, r * 1.2, "petals"); c(h * 0.8, h - 0.17, r * 0.95, "niches")
   b.frieze("vine", -0.52, 0.52, h - 0.17, h, -r, r, true); b.frieze("petals", -0.3, 0.3, h - 0.27, h - 0.17, -r * 0.9, r * 0.9, true)
 }
@@ -173,18 +179,20 @@ export function valance(b: Batch, m: Mat, x0: number, x1: number, y: number, z: 
 export type Openings = { tiki: Stamp; small: Stamp; san3: Stamp; san5: Stamp; door: Stamp; post: Stamp; peacock?: Stamp }
 /** light versions of windows, doors and struts for the outer town */
 export type Far = { win: Stamp; bay: Stamp; door: Stamp; cloth: Stamp }
-export type House = { w: number; d?: number; floors?: number; shop?: boolean; brick?: Mat; double?: boolean; valance?: Mat | null; tint?: V3; /** drawn with few triangles, from these parts */ lod?: Far; /** colour of the tiles */ roof?: V3; /** a flat roof used as a terrace */ terrace?: boolean; plan?: string[]; over?: number; plinth?: number; back?: boolean; blank?: boolean }
+export type House = { w: number; d?: number; floors?: number; shop?: boolean; brick?: Mat; double?: boolean; valance?: Mat | null; tint?: V3; /** drawn with few triangles, from these parts */ lod?: Far; /** colour of the tiles */ roof?: V3; /** a flat roof used as a terrace */ terrace?: boolean; /** no roof: the caller puts one on */ bare?: boolean; plan?: string[]; over?: number; plinth?: number; back?: boolean; blank?: boolean; /** gable ends that look on to a street and get windows: 1 right, 2 left, 3 both */ sides?: number; /** those of them that have small windows on the ground floor too, as there is no shop */ low?: number }
 /** A Newar town house. plan: one string per upper floor, letters spread evenly: t tiki, s small, 3/5 family window, . gap */
 export function house(b: Batch, s: Stamps, o: Openings, h: House) {
   const { w } = h, d = h.d ?? 6, floors = h.floors ?? 4, bm = h.brick ?? "oldbrick", pl = h.plinth ?? 0.32; const t0 = b.tint; b.tint = h.tint ?? [rnd(0.86, 1.12), rnd(0.82, 1.02), rnd(0.8, 1.0)]; const x = w / 2, keep: V3 = b.tint
   const wood = (f: () => void) => { b.tint = [1, 1, 1]; f(); b.tint = keep }
-  const grow = h.lod ? 1 : rnd(0.95, 1.07), attic = !h.lod && !h.plan && !h.double && !h.blank && floors > 3 && rnd() > 0.45; let y = pl, r0 = 0; const H = [2.45, 2.35, 2.45, 2.05].map((q) => q * grow); wood(() => { b.box("stone", -x - 0.12, x + 0.12, -0.3, pl - 0.06, -d, 0.62, "yz", [0.7, 1]); b.box("paving", -x - 0.16, x + 0.16, pl - 0.06, pl, -d, 0.68, "yz") })
+  const grow = h.lod ? 1 : rnd(0.95, 1.07), attic = !h.lod && !h.plan && !h.double && !h.blank && floors > 3 && rnd() > 0.45; let y = pl; const H = [2.45, 2.35, 2.45, 2.05].map((q) => q * grow); wood(() => { b.box("stone", -x - 0.12, x + 0.12, -0.3, pl - 0.06, -d, 0.62, "yz", [0.7, 1]); b.box("paving", -x - 0.16, x + 0.16, pl - 0.06, pl, -d, 0.68, "yz") })
   for (let i = 0; i < floors; i++) {
     const fh = H[Math.min(i, 3)], top = i === floors - 1, sh: [number, number] = i ? [0.98, top ? 0.62 : 0.9] : [0.72, 0.95]
     if (!i && h.shop) { // open arcade on the ground floor
       b.box(bm, -x, x, y, y + fh, -d, -1.5, "yY", [0.55, 0.4]); b.box(bm, -x, -x + 0.3, y, y + fh, -1.5, 0, "yYz", sh); b.box(bm, x - 0.3, x, y, y + fh, -1.5, 0, "yYz", sh); wood(() => { const n = Math.max(2, Math.round((w - 0.6) / 1.75)); for (let k = 0; k <= n; k++) o.post.at(b, -x + 0.3 + ((w - 0.6) * k) / n, y, -0.12, 0, [1, (fh - 0.28) / 2.1, 1]); b.frieze("vine", -x, x, y + fh - 0.28, y + fh, -0.28, 0.06, true); b.box("planks", -x, x, y + fh - 0.05, y + fh, -1.5, -0.1, "Y", [0.4, 0.4]); if (w > 5) o.door.at(b, w * 0.22, y, -1.48) })
     } else { b.box(bm, -x, x, y, y + fh, -d, 0, "yY", sh); if (!i && !h.lod && !h.blank) wood(() => { const q = rnd() > 0.5 ? 1 : -1, c = w > 4.4 ? q * w * 0.2 : 0; o.door.at(b, c, y, 0); if (w > 4.4) { o.small.at(b, -c - 0.1, y + 1.05, 0); if (w > 7) o.small.at(b, -c * 1.9, y + 1.05, 0) } }) }
-    if (h.back && i) wood(() => { b.push(0, 0, -d, Math.PI); for (const k of [-1, 0, 1]) (i === 2 && !k ? o.san3 : o.tiki).at(b, k * w * 0.31, y + 0.7, 0); b.pop() })
+    if (h.back && i) wood(() => { b.push(0, 0, -d, Math.PI); for (const k of w > 4.6 ? [-1, 0, 1] : [0]) (i === 2 && !k ? o.san3 : o.tiki).at(b, k * w * 0.31, y + 0.7, 0); b.pop() })
+    if (h.low && !i && !h.lod) wood(() => { for (const q of [1, -1]) if (h.low! & (q > 0 ? 1 : 2)) { b.push(q * x, 0, -d / 2 - 0.3, (q * Math.PI) / 2); if (d > 5) { o.door.at(b, -d * 0.16, y, 0); o.small.at(b, d * 0.2, y + 1.05, 0) } else if (d > 3) o.small.at(b, 0, y + 1.05, 0); b.pop() } })
+    if (h.sides && i && !h.lod) wood(() => { for (const q of [1, -1]) if (h.sides! & (q > 0 ? 1 : 2)) { b.push(q * x, 0, -d / 2, (q * Math.PI) / 2); if (d > 5.6) { if (i === 2) o.san3.at(b, 0, y + 0.74, 0); else for (const k of [-1, 1]) o.tiki.at(b, k * d * 0.23, y + 0.72, 0) } else o.tiki.at(b, 0, y + 0.72, 0); b.pop() } })
     if (h.lod) { const far = h.lod; wood(() => farWalls(b, far, h, d, y, fh, i, top)) }
     else if (i && top && attic) wood(() => gallery(b, w, y, fh))
     else if (i) wood(() => { const p = h.plan?.[i - 1] ?? (i === floors - 1 && floors > 3 ? pickOne(["t.t", "s.t.s", "ttt"]) : i === 2 ? (w > 6.5 ? "t5t" : "t3t") : pickOne(["t.t", "t.t.t", "sts"])), n = p.length, narrow = w < 5.2, chars = narrow && n > 3 ? p.slice(0, 3) : p
@@ -192,7 +200,8 @@ export function house(b: Batch, s: Stamps, o: Openings, h: House) {
     y += fh
     if (!top) wood(() => { if (h.lod) { b.box("wood", -x - 0.06, x + 0.06, y - 0.12, y, -d - 0.06, 0.07, "", [0.8, 0.9]); b.box("dachi", -x - 0.1, x + 0.1, y, y + 0.08, -d - 0.1, 0.12, "", [0.7, 1]) } else { b.frieze("rope", -x - 0.03, x + 0.03, y - 0.09, y, -d + 0.02, 0.07); b.box("dachi", -x - 0.07, x + 0.07, y, y + 0.055, -d, 0.12, "z", [0.8, 1]); b.frieze("petals", -x - 0.03, x + 0.03, y + 0.055, y + 0.16, -d + 0.02, 0.08) } })
   }
-  if (h.lod && h.terrace) { r0 = terrace(b, h.lod, w, d, y, bm); b.tint = t0; return r0 }
+  if (h.bare) { b.tint = t0; return y }
+  if (h.terrace) { terrace(b, w, d, y, bm); b.tint = t0; return y }
   let r = 0; wood(() => { if (h.roof) b.tint = h.roof
     if (h.double) { slopeSkirt(b, s, w, d, y - 0.2, h.valance ?? null); const y2 = y + 0.55; b.box("carve", -x + 0.5, x - 0.5, y - 0.1, y2 + 0.95, -d + 0.5, -0.5, "yYz"); for (let c = -x + 0.95; c < x - 0.6; c += 0.98) pane(b, c - 0.4, c + 0.4, y + 0.35, y2 + 0.85, -0.46); for (let c = -x + 0.46; c < x - 0.4; c += 0.98) b.jamb("vine", c - 0.06, c + 0.06, y + 0.2, y2 + 0.95, -0.5, -0.38); b.push(0, 0, -0.5); r = gable(b, s, w - 1, d - 1, y2 + 0.95, { over: 1.0, valance: h.valance }); b.pop() }
     else r = gable(b, s, w, d, y, { over: h.over ?? (attic ? 1.25 : rnd(0.95, 1.12)), pitch: h.lod ? undefined : rnd(0.48, 0.58), lod: !!h.lod, valance: h.valance, side: h.lod ? 0.2 : 0.3 })
@@ -225,15 +234,11 @@ function farWalls(b: Batch, f: Far, h: House, d: number, y: number, fh: number, 
     else { const bay = !back && floor === (h.floors === 4 ? 2 : 1) && w > 6.2, small = top && (h.floors ?? 4) > 3; if (bay) { f.bay.at(b, 0, y + 0.72, 0); for (const s of [-1, 1]) f.win.at(b, s * (x - (x - 1.35) / 2), y + 0.8, 0, 0, [0.85, 0.95, 1]) } else for (let k = 0; k < n; k++) if (rnd() > 0.06) f.win.at(b, -x + step * (k + 0.5), y + (small ? 0.72 : 0.76), 0, 0, small ? [0.8, 0.78, 1] : 1) }
     // maize and chillies hung up to dry under the eaves
     if (top && !h.terrace && !back && rnd() > 0.55) { const c = rnd(-x + 0.8, x - 0.8), m: Mat = rnd() > 0.35 ? "ochre" : "red"; for (let k = 0; k < 5; k++) { const q = c + (k - 2) * 0.13; b.box(m, q - 0.05, q + 0.05, y + fh - 0.62 - 0.12 * ((k * 7) % 3), y + fh - 0.05, 0.1, 0.2, "zY", [0.8, 1.15]) } } b.pop() }
-  if (floor) for (const s of [-1, 1]) if (rnd() > 0.5) { b.push(s * x, 0, -d / 2, (s * Math.PI) / 2); f.win.at(b, rnd(-d / 4, d / 4), y + 0.85, 0, 0, [0.7, 0.7, 1]); b.pop() }
+  if (floor) for (const s of [-1, 1]) if (h.sides! & (s > 0 ? 1 : 2)) for (const k of d > 4.6 ? [-1, 1] : [0]) f.win.at(b.push(s * x, 0, -d / 2, (s * Math.PI) / 2), k * d * 0.24, y + 0.8, 0, 0, [0.8, 0.85, 1]), b.pop(); else if (rnd() > 0.5) { b.push(s * x, 0, -d / 2, (s * Math.PI) / 2); f.win.at(b, rnd(-d / 4, d / 4), y + 0.85, 0, 0, [0.7, 0.7, 1]); b.pop() }
 }
-/** a flat roof with a parapet, a stair room, a water tank and the washing */
-function terrace(b: Batch, f: Far, w: number, d: number, y: number, bm: Mat) {
+/** a flat roof with a parapet; what stands on it comes from rooftops.ts */
+function terrace(b: Batch, w: number, d: number, y: number, bm: Mat) {
   const x = w / 2, h = 0.85, t = 0.22; b.box("paving", -x, x, y - 0.1, y + 0.03, -d, 0, "yxXzZ", [0.8, 0.8]); for (const [x0, x1, z0, z1] of [[-x - 0.05, x + 0.05, -t, 0.05], [-x - 0.05, x + 0.05, -d - 0.05, -d + t], [-x - 0.05, -x + t, -d + t, -t], [x - t, x + 0.05, -d + t, -t]]) { b.box(bm, x0, x1, y, y + h, z0, z1, "yY", [0.9, 1]); const k = b.tint; b.tint = [1, 1, 1]; b.box("stone", x0 - 0.05, x1 + 0.05, y + h, y + h + 0.08, z0 - 0.05, z1 + 0.05, ""); b.tint = k }
-  const s = rnd() > 0.5 ? 1 : -1, rx = s * (x - 1.35), rz = -d + 1.45; b.box(bm, rx - 1.15, rx + 1.15, y, y + 2.15, rz - 1.2, rz + 1.1, "yY", [0.85, 1]); b.tint = [1, 1, 1]; b.push(rx, y, rz + 1.1); f.door.at(b, 0, 0.05, 0, 0, [0.8, 0.95, 1]); b.pop(); const e = y + 2.12; slope(b, [rx - 1.5, e, rz + 1.6], [rx + 1.5, e, rz + 1.6], [rx + 1.5, e + 0.55, rz - 1.45], [rx - 1.5, e + 0.55, rz - 1.45], { lod: true }); b.box("wood", rx - 1.5, rx + 1.5, e - 0.13, e - 0.03, rz + 1.5, rz + 1.57, "")
-  b.tint = [0.16, 0.16, 0.18]; b.lathe("white", [[0.5, 0], [0.5, 0.85], [0.42, 0.98], [0.16, 1.02], [0, 1.1]], 9, -s * (x - 0.95), y + 0.03, -d + 0.95); b.tint = [1, 1, 1]
-  const z = -0.9, L = x - 0.7; for (const q of [-1, 1]) b.box("wood", q * L - 0.03, q * L + 0.03, y, y + 1.9, z - 0.03, z + 0.03, "yY"); b.box("wood", -L, L, y + 1.8, y + 1.815, z - 0.007, z + 0.007, "xX"); for (let c = -L + 0.6; c < L - 0.5; c += rnd(0.95, 1.5)) if (rnd() > 0.2) f.cloth.at(b, c, y + 1.81, z, 0, [rnd(0.6, 0.95), rnd(0.6, 1.05), 1])
-  return y + h
 }
 /** the timber gallery under the eaves: a long band of lattice leaning out on brackets */
 function gallery(b: Batch, w: number, y: number, fh: number) {
@@ -265,11 +270,11 @@ export function pagoda(b: Batch, s: Stamps, o: Openings, levels: [number, number
   levels.forEach(([h, t]) => { b.box("dachi", -h, h, y - (y ? 0 : 0.3), y + t - 0.14, -h, h, "y", [0.72, 1]); b.box("stone", -h - 0.07, h + 0.07, y + t - 0.14, y + t, -h - 0.07, h + 0.07, "y"); b.box("stone", -h - 0.05, h + 0.05, y - 0.02, y + 0.13, -h - 0.05, h + 0.05, "yY", [0.7, 0.9]); b.box("paving", -h, h, y + t - 0.01, y + t + 0.004, -h, h, "yxXzZ"); y += t })
   const run = foot + 0.9 - core - 1.2, n = Math.round(total / 0.19); for (let i = 0; i < n; i++) { const yy = (total * (i + 1)) / n, zz = foot + 0.9 - (run * (i + 1)) / n; b.box("stone", -st / 2, st / 2, yy - total / n, yy, zz - run / n - 0.4, zz + run / n, "yzxX", [0.65, rnd(0.9, 1.05)]) }
   for (const q of [-1, 1]) { let yy = 0; levels.forEach(([h, t], i) => { const z1 = h + (i ? 0.62 : 0.95), x = q * (st / 2 + 0.42); b.box("stone", x - 0.42, x + 0.42, yy, yy + t, h - 0.4, z1, "yz", [0.7, 1]); b.box("stone", x - 0.47, x + 0.47, yy + t, yy + t + 0.09, h - 0.4, z1 + 0.05, "yz"); yy += t }) }
-  const c = core, T0 = tiers[0], hh = T0.y - y; b.box("dachi", -c, c, y, T0.y + 0.6, -c, c, "yY", [0.7, 0.4])
+  const c = core, T0 = tiers[0], hh = T0.y - y; const under = (i: number) => { const q = tiers[i], n = tiers[i + 1]?.wall ?? 0.12; return q.y + ((q.roof - q.wall) / (q.roof - n)) * q.rise - 0.1 } /* walls end just below the tiles */; b.box("dachi", -c, c, y, under(0), -c, c, "yY", [0.7, 0.4])
   for (let q = 0; q < 4; q++) { b.push(0, 0, 0, (q * Math.PI) / 2); b.push(0, y, c); o.door.at(b, 0, 0, 0, 0, 1.12); for (const k of [-1, 1]) o.small.at(b, k * c * 0.62, 1.0, 0, 0, 1.2); b.pop(); if (opts.arcade !== false) { const a = c + 1.0, m = 5; for (let i = 0; i <= m; i++) if (i < m) o.post.at(b, -a + (2 * a * i) / m, y, a, 0, [1.15, (hh - 0.75) / 2.1, 1.15]); b.frieze("vine", -a - 0.2, a + 0.2, T0.y - 0.75, T0.y - 0.42, a - 0.16, a + 0.16, true); b.frieze("petals", -a - 0.3, a + 0.3, T0.y - 0.42, T0.y - 0.28, a - 0.2, a + 0.24, true) } b.pop() }
   tiers.forEach((t, i) => {
     const nx = tiers[i + 1], inner = nx ? nx.wall : 0.12; hip(b, s, t.roof, inner, t.y, t.rise, { wall: t.wall, struts: t.struts, valance: opts.valance })
-    if (nx) { const y0 = t.y + t.rise - 0.15, w = nx.wall; b.box("dachi", -w, w, y0, nx.y + 0.5, -w, w, "yY", [0.85, 0.4]); for (let q = 0; q < 4; q++) { b.push(0, 0, 0, (q * Math.PI) / 2); b.frieze("petals", -w - 0.06, w + 0.06, y0, y0 + 0.17, w - 0.1, w + 0.07); b.frieze("niches", -w - 0.02, w + 0.02, y0 + 0.17, y0 + 0.17 + Math.min(0.42, (nx.y - y0) * 0.35), w - 0.1, w + 0.04); if (w > 1.3) for (const k of [-1, 0, 1]) o.small.at(b, k * w * 0.55, y0 + 0.75, w, 0, 0.9); b.pop() } }
+    if (nx) { const y0 = t.y + t.rise - 0.15, w = nx.wall; b.box("dachi", -w, w, y0, under(i + 1), -w, w, "yY", [0.85, 0.4]); for (let q = 0; q < 4; q++) { b.push(0, 0, 0, (q * Math.PI) / 2); b.frieze("petals", -w - 0.06, w + 0.06, y0, y0 + 0.17, w - 0.1, w + 0.07); b.frieze("niches", -w - 0.02, w + 0.02, y0 + 0.17, y0 + 0.17 + Math.min(0.42, (nx.y - y0) * 0.35), w - 0.1, w + 0.04); if (w > 1.3) for (const k of [-1, 0, 1]) o.small.at(b, k * w * 0.55, y0 + 0.75, w, 0, 0.9); b.pop() } }
   })
   const L = tiers[tiers.length - 1], ty = L.y + L.rise; b.lathe("brass", [[0.34, -0.12], [0.36, 0], [0.22, 0.08], [0.26, 0.2], [0.36, 0.42], [0.3, 0.62], [0.14, 0.78], [0.2, 0.86], [0.1, 0.96], [0.13, 1.06], [0.05, 1.2], [0.07, 1.3], [0.015, 1.65]], 20, 0, ty, 0); return { top: ty + 1.65, floor: total }
 }

@@ -86,7 +86,7 @@ export default function SkillsShowcase() {
       category: "Backend",
       projects: 30,
       color: "text-green-400",
-      description: "Django, FastAPI, Flask, DRF—architecting scalable backend systems and REST APIs.",
+      description: "Django, Django REST Framework and Celery for backend systems and REST APIs.",
     },
     {
       name: "React & Next.js",
@@ -102,7 +102,7 @@ export default function SkillsShowcase() {
       category: "Mobile",
       projects: 18,
       color: "text-cyan-400",
-      description: "Cross-platform apps with React Native and Flutter, plus PWA development.",
+      description: "Cross-platform apps with React Native and Flutter, plus Progressive Web Apps.",
     },
     {
       name: "AI & ML Integration",
@@ -110,7 +110,7 @@ export default function SkillsShowcase() {
       category: "AI/ML",
       projects: 12,
       color: "text-purple-400",
-      description: "LLMs, LangChain, Scikit-Learn—integrating intelligent features into applications.",
+      description: "AI agents and RAG with LangChain, LangGraph, MCP and ChromaDB.",
     },
     {
       name: "Cybersecurity",
@@ -150,7 +150,7 @@ export default function SkillsShowcase() {
       category: "Infrastructure",
       projects: 20,
       color: "text-indigo-400",
-      description: "Docker, Linux server management, Nginx, Apache, and deployment automation.",
+      description: "Google Cloud, Docker, Linux server management, Nginx, Apache, and deployment automation.",
     },
   ]
 
@@ -236,7 +236,7 @@ export default function SkillsShowcase() {
           
           {/* Call to action link */}
           <motion.a 
-            href="https://tryhackme.com/p/sameer266"
+            href="https://tryhackme.com/p/samir.10"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center space-x-2 px-6 py-3 bg-white/[0.03] hover:bg-white/[0.06] border border-red-400/20 hover:border-red-400/40 rounded-lg transition-all duration-300 group"

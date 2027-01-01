@@ -29,7 +29,7 @@ const port = await new Promise((f) => { const s = createServer().listen(0, () =>
 const base = `http://localhost:${port}`, profile = mkdtempSync(join(tmpdir(), "smoke-"))
 const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(port)], { cwd: root, stdio: "ignore" })
 const browser = spawn(browserPath, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--window-size=1280,720", "about:blank"], { stdio: "ignore" })
-const watchdog = setTimeout(() => { console.error("FAIL  gave up after 150 s"); server.kill(); browser.kill(); process.exit(1) }, 150_000)
+const watchdog = setTimeout(() => { console.error("FAIL  gave up after 200 s"); server.kill(); browser.kill(); process.exit(1) }, 200_000)
 
 const problems = []
 const check = (ok, what) => { console.log(`${ok ? "ok   " : "FAIL "} ${what}`); if (!ok) problems.push(what) }
@@ -69,9 +69,13 @@ try {
   await until("the town to load", 90_000, () => run("!!window.T"))
   console.log(`      town ready in ${((Date.now() - start) / 1000).toFixed(1)} s, on ${await run(`(() => { const g = T.r.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "unknown GPU" })()`)}`)
 
+  const playing = `!!document.querySelector("main[data-playing]")`
   await sleep(2500) // the opening flight
   check(!(await run(`(() => { const g = T.r.getContext(); while (g.getError()); return new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => f(g.getError())))) })()`)), "the opening draws without graphics errors")
   await shoot("opening")
+  await run("T.hurry()")
+  check(await until("the visitor", 15_000, () => run(playing)).catch(() => false), "the opening ends behind the visitor, ready to walk")
+  await sleep(500); await shoot("start")
 
   const { stops, spots, marks } = await run(`({ stops: T.stops, spots: T.spots.map((s) => s.id), marks: [...document.querySelectorAll("[data-spot]")].map((e) => e.dataset.spot) })`)
   const lone = [...marks.filter((m) => !spots.includes(m)), ...spots.filter((s) => !marks.includes(s))]
@@ -106,14 +110,55 @@ try {
   await run("T.setTime('evening'), T.setReduced(false)")
 
   const closed = []
-  for (const m of marks.filter((m) => m !== "lamp")) {
+  for (const m of marks.filter((m) => m !== "lamp" && m !== "temple")) {
     await run(`document.querySelector('[data-spot="${m}"]').click()`)
     await sleep(120)
     if (!(await run(`!!document.querySelector('[role="dialog"] h2')?.textContent`))) closed.push(m)
   }
-  check(!closed.length, `${marks.length - 1} cards open${closed.length ? `, except ${closed}` : ""}`)
+  check(!closed.length, `${marks.length - 2} cards open${closed.length ? `, except ${closed}` : ""}`)
   await sleep(1500)
   await shoot("card")
+  await run(`document.querySelector('[role="dialog"] button[aria-label="Close"]').click()`); await sleep(1500)
+  await run(`document.querySelector('[data-spot="temple"]').click()`)
+  await sleep(3500)
+  const above = await run("T.cam.position.y"), bare = await run(`!document.querySelector('[role="dialog"]')`)
+  await shoot("over-the-town")
+  await run(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Back").click()`)
+  check(above > 25 && bare, `the mark on Nyatapola shows the town from above (${above.toFixed(0)} m), without a card`)
+
+  // the game: walk, run, walls, the stairs, and somebody who comes up to talk
+  await run("T.jump(0)")
+  await until("the first chapter", 5000, () => run(`document.querySelector("#chapters li button").getAttribute("aria-current") === "step"`)) // the game starts at the chapter the page knows of
+  check(!(await run(playing)), "the quick tour takes over from the game")
+  await until("the button to walk alone", 5000, () => run(`!!document.querySelector("[data-play]")`))
+  await run(`document.querySelector("[data-play]").click()`)
+  await until("the visitor again", 5000, () => run("T.playing")); await sleep(700)
+  const hold = async (codes, ms) => { for (const c of codes) await send("Input.dispatchKeyEvent", { type: "keyDown", code: c, key: c }); await sleep(ms); const v = await run("[T.play.me.x, T.play.me.own.y, T.play.me.z, T.play.speed]"); for (const c of codes) await send("Input.dispatchKeyEvent", { type: "keyUp", code: c, key: c }); return v }
+  const from = await run("[T.play.me.x, 0, T.play.me.z]"), a = await hold(["KeyW"], 1300), b = await hold(["ShiftLeft", "KeyW"], 1300)
+  check(Math.hypot(a[0] - from[0], a[2] - from[2]) > 1 && b[3] > 3, `the visitor walks (${a[3].toFixed(1)} m/s) and runs (${b[3].toFixed(1)} m/s)`)
+  const talk = `document.querySelector("section[aria-label^='Krishna'] [data-choice]")`, done = `document.querySelectorAll("li[data-done]").length`
+  check(await until("the guide", 25_000, () => run(`[...document.querySelectorAll("button")].some((b) => /Talk$/.test(b.textContent))`)).catch(() => false), "the guide comes up to the visitor")
+  const told = await run(done); await hold(["KeyE"], 50); await sleep(1600)
+  check(await run(`!!${talk}`), "E starts a talk"); await shoot("talk")
+  await hold(["1"], 50); await sleep(400)
+  check((await run(`document.querySelector("section[aria-label^='Krishna']").textContent`)).includes("developer"), "he says who Sameer is")
+  await hold(["Escape"], 50); await sleep(300)
+  check(!(await run(`!!${talk}`)) && (await run(done)) === told + 1, "Escape ends it, and the story has moved on")
+  await run("T.play.me.x = -145, T.play.me.z = -55, T.play.look(T.play.view.yaw - 0.2, 0)")
+  const wall = await hold(["ShiftLeft", "KeyW"], 2500)
+  // the museum: its wall runs from (-129, -67) to the west, turned by 0.234; in front of it there is a stone ledge
+  const off = (wall[0] + 129) * Math.sin(0.234) + (wall[2] + 67) * Math.cos(0.234)
+  check(off > 0.7 && off < 1.4, `walls stop the visitor (${off.toFixed(2)} m before the museum)`)
+  await run("T.goTo(5)"); await sleep(600)
+  for (const c of ["ShiftLeft", "KeyW"]) await send("Input.dispatchKeyEvent", { type: "keyDown", code: c, key: c })
+  const top = await until("the top of the stairs", 20_000, () => run("T.play.me.own.y > 8")).catch(() => false)
+  for (const c of ["ShiftLeft", "KeyW"]) await send("Input.dispatchKeyEvent", { type: "keyUp", code: c, key: c })
+  check(top, "Nyatapola can be climbed"); await sleep(800)
+  await run("T.play.act()"); await sleep(700); await shoot("top")
+  check(await run(`!!document.querySelector('[role="dialog"] a[href^="mailto:"]')`), "the way to write to Sameer is at the top")
+  await run(`document.querySelector('[role="dialog"] button[aria-label="Close"]').click()`); await sleep(200)
+  await run(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Quick tour").click()`); await sleep(900)
+  await run(`document.querySelector('[data-spot="gate"]').click()`); await sleep(200)
 
   await size(390, 844, true)
   await run(`document.querySelector('[role="dialog"] button[aria-label="Close"]').click()`)
@@ -138,6 +183,8 @@ try {
   await sleep(1500)
   await shoot("classic")
   check(true, "/classic renders")
+  const cv = await run(`fetch(document.querySelector('a[href$=".pdf"]').href).then((r) => r.ok && r.headers.get("content-type").includes("pdf"))`)
+  check(cv, "the résumé can be downloaded")
 
   check(!errors.length, `no page errors${errors.length ? `:\n      ${[...new Set(errors)].join("\n      ")}` : ""}`)
   await send("Browser.close").catch(() => {})

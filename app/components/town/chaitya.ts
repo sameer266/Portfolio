@@ -3,6 +3,7 @@
 import * as THREE from "three"
 import { Batch, Stamp, rnd, type Mat } from "./kit"
 import type { Assets } from "./materials"
+import { COURT } from "./places"
 
 /** a turned stone, darker in the grooves where rain and dust collect */
 function turned(b: Batch, mat: Mat, pts: [number, number][], y = 0, seg = 56, x = 0, z = 0) { const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), n = pts.length, c = new Float32Array(g.attributes.position.count * 3), sh = pts.map(([r, h]) => 1 - Math.min(0.5, Math.max(0, ...pts.map(([q, k]) => (Math.abs(k - h) < 0.13 ? q - r : 0))) * 4.5)); for (let i = 0; i < c.length; i++) c[i] = sh[Math.floor(i / 3) % n]; g.setAttribute("color", new THREE.BufferAttribute(c, 3)); b.geo(mat, g, x, y, z) }
@@ -30,9 +31,10 @@ function dome(b: Batch, y: number, small = false) {
 }
 const bead = new THREE.SphereGeometry(1, 10, 8)
 
+/** in the numbers of the courtyard, see COURT in places.ts */
 export const CHAITYA = { x: -31, z: 12.6, half: 2.3, top: 7.05 }
 export function buildChaitya(A: Assets, scene: THREE.Object3D) {
-  const b = new Batch(), M = A.mats as Record<Mat, THREE.Material>; b.push(CHAITYA.x, 0, CHAITYA.z, 0.02)
+  const b = new Batch(), M = A.mats as Record<Mat, THREE.Material>, at0 = COURT.p([CHAITYA.x, 0, CHAITYA.z]); b.push(...at0, COURT.ry + 0.02)
   // steps of brick and stone, worn by people walking round
   b.box("stone", -2.3, 2.3, -0.1, 0.2, -2.3, 2.3, "y", [0.72, 1]); b.box("dachi", -2.0, 2.0, 0.2, 0.44, -2.0, 2.0, "yY", [0.7, 0.95]); b.box("stone", -2.08, 2.08, 0.44, 0.56, -2.08, 2.08, "y")
   // plinth: mouldings, a frieze of lotus and a cornice

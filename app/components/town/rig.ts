@@ -141,10 +141,10 @@ export class Rig {
     }
     return { p, n }
   }
-  /** the same figure in clothes of another shade. white: colour of the pale cloth; dark: brightness of the rest */
-  dress(white: V3, dark: number, read: (u: number, v: number) => number) {
+  /** the same figure in clothes of another shade. white: colour of the pale cloth; dark: the same for the rest */
+  dress(white: V3, dark: V3, read: (u: number, v: number) => number) {
     const c = this.geo.attributes.color, p = this.geo.attributes.position, u = this.geo.attributes.uv, a = new Float32Array(c.count * c.itemSize), hair = this.kind === "man_walk" || this.kind === "seated_man" ? null : { y: this.f.neck[1], z: this.f.neck[2] }
-    for (let i = 0; i < c.count; i++) { let k: V3 = [1, 1, 1]; const r = this.roles[i]; if (r !== "head" && r !== "joined") { const l = read(u.getX(i), u.getY(i)); k = l > 0.5 ? white : l < 0.2 ? [dark, dark, dark] : k }
+    for (let i = 0; i < c.count; i++) { let k: V3 = [1, 1, 1]; const r = this.roles[i]; if (r !== "head" && r !== "joined") { const l = read(u.getX(i), u.getY(i)); k = l > 0.5 ? white : l < 0.2 ? dark : k }
       // the scalp under the combed hair is dark, so the hair never looks thin at the temples
       else if (r === "head" && hair) { const y = p.getY(i) - hair.y, z = p.getZ(i) - hair.z, s = sm(y, 0.12, 0.15) * sm(0.055 + (y - 0.15) * 0.62 - z, -0.004, 0.012); if (s > 0) { const l = read(u.getX(i), u.getY(i)), d = THREE.MathUtils.lerp(1, Math.min(1, 0.05 / Math.max(0.05, l)), s); k = [d, d * 0.94, d * 0.92] } }
       for (let j = 0; j < c.itemSize; j++) a[i * c.itemSize + j] = j < 3 ? Math.max(c.getComponent(i, j), r[0] === "l" || r[0] === "a" ? 0.8 : 0) /* legs and arms move out of the shade they were modelled in */ * k[j] : c.getComponent(i, j) }
@@ -156,7 +156,7 @@ export class Rig {
 export const WORK = { tip: new THREE.Vector3(0.1, 0.5, 0.5), lean: new THREE.Vector3(-0.08, 0.88, -0.42).normalize(), reach: 0.185, end: 0.085, head: 0.19 }
 
 // ---------- one person's body ----------
-export type Manner = { /** palms together: 0..1 */ namaste: number; /** turn of the head to the left, and up, in radians */ yaw: number; pitch: number; /** how far the shoulders lean forward */ bow: number; /** 0 = arms hang, 1 = arms as captured */ gesture: number; /** where loose cloth has swung to */ cloth: THREE.Vector3; breath: number; /** how high the hips are over the ground in the walk, and how much of the walk is in the pose, 0..1 */ hips?: number; walk?: number; /** for the carver: how high the mallet is, 0..1 */ craft?: number; /** and whether his hands are at work, 0..1 */ work?: number }
+export type Manner = { /** palms together: 0..1 */ namaste: number; /** turn of the head to the left, and up, in radians */ yaw: number; pitch: number; /** how far the shoulders lean forward */ bow: number; /** 0 = arms hang, 1 = arms as captured */ gesture: number; /** where loose cloth has swung to */ cloth: THREE.Vector3; breath: number; /** how high the hips are over the ground in the walk, and how much of the walk is in the pose, 0..1 */ hips?: number; walk?: number; /** for the carver: how high the mallet is, 0..1 */ craft?: number; /** and whether his hands are at work, 0..1 */ work?: number; /** uneven ground: how much higher than the body's own ground the left and the right foot stand, and how much weight each bears */ lift?: number[]; load?: number[]; /** how far the hips have come down so that the lower foot reaches its step */ drop?: number }
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), t4 = new THREE.Vector3(), m4 = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1)
 const dir = (p: Pose, i: number, out: THREE.Vector3) => out.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).normalize()
 export class Body {
@@ -201,13 +201,21 @@ export class Body {
       }
     }
     if (!sit) for (const o of [0, 3]) { const i = D.thighL + o, th = B.thighL + o; this.point(th, 0, dir(p, i, t1)); this.point(th + 1, th, dir(p, i + 1, t1)); this.point(th + 2, th + 1, dir(p, i + 2, t1)) }
+    // standing, the lowest foot is on the ground; walking, the leg that bears the weight says how high the body is
+    if (!sit) { let low = 9; for (const s of this.rig.soles) low = Math.min(low, t1.copy(s.p).sub(J[s.bone]).applyQuaternion(q[s.bone]).add(at[s.bone]).y); if (m.walk && m.hips) low += ((at[B.thighL].y + at[B.thighR].y) / 2 - m.hips - low) * m.walk; for (const a of at) a.y -= low }
+    if (!sit && m.lift && m.load) this.climb(m, m.lift, m.load)
     q[B.cloth].copy(q[0]); at[B.cloth].copy(at[0]).add(m.cloth)
     if (this.rig.kind === "man_walk") { // the shirt lies on the legs: its front on the foremost thigh, its back on the hindmost
       qa.copy(q[0]).invert(); const L = t1.copy(this.rest[B.thighL]).applyQuaternion(q[B.thighL]).applyQuaternion(qa), l = Math.atan2(L.z, -L.y), R = t1.copy(this.rest[B.thighR]).applyQuaternion(q[B.thighR]).applyQuaternion(qa), r = Math.atan2(R.z, -R.y); [Math.max(l, r * 0.45, 0.02), Math.max(r, l * 0.45, 0.02), Math.min(l, r * 0.45, -0.02), Math.min(r, l * 0.45, -0.02)].forEach((a, i) => { const b = B.hemFL + i; q[b].copy(q[0]).multiply(qb.setFromAxisAngle(X, -a * 1.06)); this.hangFrom(b, 0); at[b].addScaledVector(m.cloth, 0.45) })
     }
-    // standing, the lowest foot is on the ground; walking, the leg that bears the weight says how high the body is
-    if (!sit) { let low = 9; for (const s of this.rig.soles) low = Math.min(low, t1.copy(s.p).sub(J[s.bone]).applyQuaternion(q[s.bone]).add(at[s.bone]).y); if (m.walk && m.hips) low += ((at[B.thighL].y + at[B.thighR].y) / 2 - m.hips - low) * m.walk; for (const a of at) a.y -= low }
     for (let b = 0; b < COUNT; b++) this.skeleton.bones[b].matrixWorld.compose(t1.copy(J[b]).applyQuaternion(q[b]).negate().add(at[b]), q[b], ONE)
+  }
+  /** stairs and kerbs: puts each foot on its own ground and bends the knee to suit */
+  private climb(m: Manner, lift: number[], load: number[]) {
+    const { q, at, J } = this, legs = [B.thighL, B.thighR], reach = (th: number): [number, number] => [J[th].distanceTo(J[th + 1]), J[th + 1].distanceTo(J[th + 2])]; let need = 0
+    legs.forEach((th, i) => { const [a, b] = reach(th), foot = at[th + 2], flat = Math.hypot(foot.x - at[th].x, foot.z - at[th].z), long = (a + b) * 0.988; need = Math.max(need, load[i] * (at[th].y - foot.y - lift[i] - Math.sqrt(Math.max(0.01, long * long - flat * flat)))) })
+    m.drop = (m.drop ?? 0) + (Math.min(0.4, need) - (m.drop ?? 0)) * 0.3; const feet = legs.map((th, i) => at[th + 2].clone().setY(at[th + 2].y + lift[i])), keep = legs.map((th) => q[th + 2].clone()); for (const a of at) a.y -= m.drop
+    legs.forEach((th, i) => { if (Math.abs(lift[i]) < 0.004 && m.drop! < 0.004) return; const [a, b] = reach(th), knee = at[th + 1].clone().sub(at[th]), d = feet[i].sub(at[th]), l = Math.min(d.length(), (a + b) * 0.9995); d.normalize(); const c = (a * a + l * l - b * b) / (2 * l), h = Math.sqrt(Math.max(0, a * a - c * c)); knee.add(t3.set(0, 0, 0.2).applyQuaternion(q[0])); knee.addScaledVector(d, -knee.dot(d)).normalize(); const e = d.clone().multiplyScalar(c).addScaledVector(knee, h), shin = d.multiplyScalar(l).sub(e).normalize(); this.point(th, 0, e.normalize()); this.point(th + 1, th, shin); this.hangFrom(th + 2, th + 1); q[th + 2].copy(keep[i]) })
   }
   private fist = { L: new THREE.Quaternion(), R: new THREE.Quaternion() }
   /** The carver's hands. The chisel stands on the wood, and the mallet swings about the right elbow until its head meets the end of
@@ -221,6 +229,8 @@ export class Body {
   }
   /** puts a tool into a closed hand */
   hold(o: THREE.Object3D, s: "L" | "R") { const g = this.rig.grip![s]; o.matrixAutoUpdate = false; o.matrix.copy(this.skeleton.bones[s === "L" ? B.handL : B.handR].matrixWorld).multiply(m4.copy(g.frame).setPosition(g.at)) }
+  /** ties something to the back; it is made in the measures of the standing figure */
+  carry(o: THREE.Object3D) { o.matrixAutoUpdate = false; o.matrix.copy(this.skeleton.bones[B.chest].matrixWorld) }
   /** where the soles are now, for checking that feet do not slide */
   feet() { return this.rig.soles.map((s) => t1.copy(s.p).applyMatrix4(this.skeleton.bones[s.bone].matrixWorld).toArray()) }
 }

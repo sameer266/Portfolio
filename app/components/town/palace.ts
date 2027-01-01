@@ -39,7 +39,7 @@ export function palace(b: Batch, s: Stamps, o: Openings, torana: Stamp) {
   for (const q of [-1, 1]) { const e: V3[] = [[q * (x - 0.06), g, 0], [q * (x - 0.06), g, tilt(0)], [q * (x - 0.06), g + 1.9, tilt(1.9)], [q * (x - 0.06), g + 1.9, 0]]; if (q > 0) e.reverse(); b.quad("carve", e[0], e[1], e[2], e[3], q < 0 ? [0, 0.52, 0.5, 0.52, 0.6, 0.73, 0, 0.73] : [0, 0.73, 0.6, 0.73, 0.5, 0.52, 0, 0.52]) }
   const t = g + 1.86, z = tilt(1.86); b.frieze("vine", -x - 0.06, x + 0.06, t, t + 0.16, 0, z + 0.08); b.frieze("rope", -x - 0.08, x + 0.08, t + 0.16, t + 0.24, 0, z + 0.14); b.frieze("petals", -x - 0.12, x + 0.12, t + 0.24, t + 0.38, 0, z + 0.2); b.box("wood", -x - 0.14, x + 0.14, t + 0.38, t + 0.42, 0, z + 0.26, "z"); brick(7.0, 10.45, [0.6, 0.35])
   // a deep, low roof carried on carved struts
-  const top = 10.45, over = 1.95, pitch = 0.43; gable(b, s, w, d, top, { over, pitch, side: 0.75, struts: -1 }); const eave = top - over * Math.tan(pitch); for (let i = 0; i <= 26; i++) strutAt(b, s, -x + 0.14 + ((w - 0.28) * i) / 26, eave + 0.02, 0.82, 0.8)
+  const top = 10.45, over = 1.95, pitch = 0.43; gable(b, s, w, d, top, { over, pitch, side: 0.75, struts: -1, valance: "red" }); const eave = top - over * Math.tan(pitch); for (let i = 0; i <= 26; i++) strutAt(b, s, -x + 0.14 + ((w - 0.28) * i) / 26, eave + 0.02, 0.82, 0.8)
   // the side towards the courtyard
   b.push(0, 0, -d, Math.PI); for (let i = 0; i < 8; i++) { const c2 = -x + (w * (i + 0.5)) / 8; o.tiki.at(b, c2, 4.7, 0, 0, 1.1); o.tiki.at(b, c2, 7.9, 0); if (i % 2) o.small.at(b, c2, 1.5, 0) } b.pop()
 }

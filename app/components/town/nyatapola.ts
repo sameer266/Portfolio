@@ -13,7 +13,7 @@ const ROOFS: Roof[] = [
   { eave: 7.0, wall: COL, seat: 11.62, y: 14.25, rise: 2.2, struts: 6 }, { eave: 5.35, wall: 3.2, seat: 17.2, y: 18.75, rise: 1.8, struts: 6 }, { eave: 3.85, wall: 2.3, seat: 21.2, y: 22.4, rise: 1.25, struts: 4 },
   { eave: 2.8, wall: 1.68, seat: 24.2, y: 25.4, rise: 1.0, struts: 4 }, { eave: 1.85, wall: 1.05, seat: 26.85, y: 27.75, rise: 0.8, struts: 2 },
 ]
-const BRICK: V3 = [1.12, 0.74, 0.66], RED: V3 = [1.3, 0.5, 0.42], CLAY: V3 = [0.55, 0.3, 0.22], PAINT: V3 = [0.42, 0.11, 0.075]
+const BRICK: V3 = [1.3, 0.83, 0.72], RED: V3 = [1.3, 0.5, 0.42], CLAY: V3 = [0.55, 0.3, 0.22], PAINT: V3 = [0.42, 0.11, 0.075]
 
 function roof(b: Batch, s: Stamps, r: Roof, inner: number) {
   const { eave: h, wall: w, y } = r, out = h - w, tan = r.rise / (h - inner), pitch = Math.atan(tan), k = Math.min(1, 0.55 + h * 0.065)

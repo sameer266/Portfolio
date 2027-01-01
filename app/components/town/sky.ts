@@ -3,6 +3,7 @@ import * as THREE from "three"
 import { U, weather, type Assets } from "./materials"
 import { rnd } from "./kit"
 import { buildHills } from "./hills"
+import { MID } from "./places"
 
 export const SUN = new THREE.Vector3(52, 23, 17).normalize(), MOON = new THREE.Vector3(-26, 40, -34).normalize(), /** high sun, from the south-east */ NOON = new THREE.Vector3(25, 50, 33).normalize()
 /** where the moon is drawn: above the snow peaks, a little lower than the light it casts */
@@ -47,9 +48,9 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-/** ground height of the fields around the town; the big hills beyond are part of the sky */
+/** ground height: flat under the town, rising in low steps where it ends; the big hills beyond are part of the sky */
 export function land(x: number, z: number) {
-  const r = Math.hypot(x * 0.8, z + 5), n = (a: number, b: number, s: number) => Math.sin(x * s + a) * Math.cos(z * s * 1.13 + b); let h = THREE.MathUtils.smoothstep(r, 78, 330) * (15 + 7 * n(1, 2, 0.012) + 5 * n(4, 0.6, 0.027)) * (z < 0 ? 1 : 0.7) + (r > 70 ? 2.2 * n(2, 5, 0.06) * Math.min(1, (r - 70) / 40) : 0)
+  const r = Math.hypot(x - MID.x, z + 40), n = (a: number, b: number, s: number) => Math.sin(x * s + a) * Math.cos(z * s * 1.13 + b); let h = THREE.MathUtils.smoothstep(r, 225, 430) * (15 + 7 * n(1, 2, 0.012) + 5 * n(4, 0.6, 0.027)) * (z < MID.z ? 1 : 0.7) + (r > 215 ? 2.2 * n(2, 5, 0.06) * Math.min(1, (r - 215) / 40) : 0)
   h = Math.max(-0.4, h - 0.4); if (h > 0.6) { const st = 1.5, k = h / st, f = k - Math.floor(k); h = lerp(h, (Math.floor(k) + THREE.MathUtils.smoothstep(f, 0.72, 1)) * st, 0.9) } return h
 }
 
@@ -59,18 +60,20 @@ export function buildSky(scene: THREE.Scene, A: Assets, tier: number) {
   scene.fog = new THREE.FogExp2(0xd9c6b0, 0.0024)
   // terraced fields
   const N = tier > 1 ? 170 : 130, g = new THREE.PlaneGeometry(860, 860, N, N); g.rotateX(-Math.PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3)
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) - 60; p.setY(i, land(x, z) - 40 * THREE.MathUtils.smoothstep(Math.hypot(x, z + 40), 300, 330) /* the hills take over from here */) } g.computeVertexNormals(); const nn = g.attributes.normal, uv = g.attributes.uv
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + MID.x, z = p.getZ(i) - 60; p.setY(i, land(x, z) - 40 * THREE.MathUtils.smoothstep(Math.hypot(x - MID.x, z + 40), 300, 330) /* the hills take over from here */) } g.computeVertexNormals(); const nn = g.attributes.normal, uv = g.attributes.uv
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); col.set([1, 1, 1].map((k) => k * (nn.getY(i) < 0.9 ? 0.65 : 1)), i * 3); uv.setXY(i, x / 9, z / 9) } g.setAttribute("color", new THREE.BufferAttribute(col, 3))
-  const hills = new THREE.Mesh(g, weather(new THREE.MeshStandardMaterial({ map: A.ground.hill[0], normalMap: A.ground.hill[1], vertexColors: true, roughness: 1 }), { macro: 0.35, fields: true })); hills.position.set(0, -0.15, -60); hills.receiveShadow = false; scene.add(hills); const ridges = buildHills(scene, A, tier, land)
+  const hills = new THREE.Mesh(g, weather(new THREE.MeshStandardMaterial({ map: A.ground.hill[0], normalMap: A.ground.hill[1], vertexColors: true, roughness: 1 }), { macro: 0.35, fields: true })); hills.position.set(MID.x, -0.15, -60); hills.receiveShadow = false; scene.add(hills); const ridges = buildHills(scene, A, tier, land)
   // sun and moon share one shadow light
   const sun = new THREE.DirectionalLight(0xffd9b0, 5.4); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier > 1 ? 4096 : 2048); const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 40; sc.bottom = -40; sc.near = 10; sc.far = 190; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2; sun.shadow.autoUpdate = false; sun.target.position.set(0, 0, 2); scene.add(sun, sun.target)
   const fill = new THREE.HemisphereLight(0xbcd3ee, 0x8a5b3c, 0.55); scene.add(fill)
   // drifting mist in the valley
   const mist: THREE.Mesh[] = [], mm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.time, uNight: U.night, uDay: U.day, uNoise: U.noise }, vertexShader: "varying vec2 vU; varying vec3 vP; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: "varying vec2 vU; varying vec3 vP; uniform float uTime, uNight, uDay; uniform sampler2D uNoise; void main(){ float n = texture2D(uNoise, vec2(vP.x * .004 + uTime * .0016, vP.y * .02 + vP.z * .01)).a, a = smoothstep(.36, .7, n) * smoothstep(0., .35, vU.y) * smoothstep(1., .35, vU.y) * smoothstep(0., .15, vU.x) * smoothstep(1., .85, vU.x); gl_FragColor = vec4(mix(mix(vec3(.58, .41, .31), vec3(.66, .76, .88), uDay), vec3(.10, .15, .23), uNight), a * mix(mix(.17, .13, uDay), .22, uNight)); }" })
-  for (const [z, y, w, h] of [[-105, 8, 420, 18], [-160, 12, 560, 24], [-230, 19, 760, 32]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mm); m.position.set(rnd(-20, 20), y, z); m.renderOrder = 2; scene.add(m); mist.push(m) }
+  for (const [z, y, w, h] of [[-105, 8, 420, 18], [-160, 12, 560, 24], [-230, 19, 760, 32]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mm); m.position.set(MID.x + rnd(-20, 20), y, z - 35); m.renderOrder = 2; scene.add(m); mist.push(m) }
   const day = new THREE.Color(0xffbd80), late = new THREE.Color(0xff8f55), moon = new THREE.Color(0xaebfdd), hd = new THREE.Color(0xb0b8d2), hn = new THREE.Color(0x36466a), gd = new THREE.Color(0x9c7458), gn = new THREE.Color(0x1a1a24), white = new THREE.Color(0xfff0dc), blue = new THREE.Color(0xb4cdf0), bounce = new THREE.Color(0xa48c74); let side = -1
   return {
     sun, fill, hills, mist, ridges,
+    /** the shadow picture covers 90 m; it is drawn again when the visitor has gone some way, looking at (x, z) */
+    follow(x: number, z: number) { const c = sun.target.position; if (Math.hypot(c.x - x, c.z - z) < 17) return; sun.position.x += x - c.x; sun.position.z += z - c.z; c.set(x, 0, z); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); sun.shadow.needsUpdate = true },
     /** n: 0 sun, 1 night. d: 0 evening, 1 the middle of the day */
     set(n: number, d = 0) {
       U.night.value = n; U.day.value = d; (scene.fog as THREE.FogExp2).color.lerpColors(TONE.fogDay, TONE.fogNoon, d).lerp(TONE.fogNight, n); (scene.fog as THREE.FogExp2).density = lerp(lerp(0.00098, 0.00092, d), 0.0036, n); const k = n > 0.5 ? 1 : d > 0.5 ? 2 : 0, dim = Math.pow(Math.abs(n * 2 - 1), 0.9) * (k === 1 ? 1 : Math.pow(Math.abs(d * 2 - 1), 0.6)) // the light goes down before it changes sides

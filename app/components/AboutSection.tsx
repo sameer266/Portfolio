@@ -64,7 +64,7 @@ export default function AboutSection() {
               <p>
                 My foundation is{" "}
                 <span className="text-white font-medium">Python</span>—Django,
-                FastAPI, and Flask form my backend arsenal. I architect RESTful
+                Django REST Framework, and Node.js form my backend arsenal. I architect RESTful
                 APIs that scale, implement WebSocket connections for real-time
                 interactions, and orchestrate background processes with Celery.
                 But technology is just the tool; what drives me is crafting
@@ -222,19 +222,22 @@ export default function AboutSection() {
                     <div className="flex items-center space-x-3 mb-2">
                       <Calendar className="w-4 h-4 text-white/40" />
                       <span className="text-white/40 text-sm font-sans-modern">
-                        2023 - Present
+                        2025 - Present
                       </span>
                     </div>
                     <h4 className="text-white font-medium text-lg font-sans-modern mb-2">
-                      Software Developer
+                      Full-Stack and AI Developer
                     </h4>
                     <p className="text-white/60 text-sm font-sans-body mb-3">
-                      Kitwosd · IT Service Solution Company
+                      Gyrovi · Client: Ella Baché Australia
                     </p>
                     <p className="text-white/50 text-sm font-sans-body leading-relaxed">
-                      Architecting scalable systems, implementing intelligent
-                      features with AI/ML, and securing applications through
-                      comprehensive threat modeling and penetration testing.
+                      Shopify features, AI agents and an AI skin quiz for an
+                      Australian skincare brand, plus the integrations and
+                      support that keep the shop running.
+                    </p>
+                    <p className="text-white/50 text-sm font-sans-body leading-relaxed mt-4">
+                      Before that: Full-Stack Developer at Kitwosd, 2024 - 2025
                     </p>
                   </div>
                 </CardContent>
@@ -263,11 +266,9 @@ export default function AboutSection() {
                         {[
                           "Python",
                           "Django",
-                          "FastAPI",
-                          "Flask",
+                          "Node.js",
                           "DRF",
                           "REST APIs",
-                          "GraphQL",
                           "WebSockets",
                           "Celery",
                         ].map((skill, index) => (
@@ -294,7 +295,8 @@ export default function AboutSection() {
                           "Flutter",
                           "TypeScript",
                           "Tailwind CSS",
-                          "PWA",
+                          "Remix",
+                          "Shopify",
                         ].map((skill, index) => (
                           <Badge
                             key={index}
@@ -313,13 +315,16 @@ export default function AboutSection() {
                       </h4>
                       <div className="flex flex-wrap gap-2">
                         {[
-                          "LLMs",
+                          "AI agents",
+                          "RAG",
+                          "LangGraph",
+                          "MCP",
                           "Hugging Face",
                           "LangChain",
-                          "Scikit-Learn",
+                          "Scikit-learn",
                           "Pandas",
                           "NumPy",
-                          "TensorFlow",
+                          "ChromaDB",
                         ].map((skill, index) => (
                           <Badge
                             key={index}
@@ -343,7 +348,7 @@ export default function AboutSection() {
                           "Burp Suite",
                           "Metasploit",
                           "Wireshark",
-                          "Network Architecture",
+                          "OWASP ZAP",
                         ].map((skill, index) => (
                           <Badge
                             key={index}
@@ -369,7 +374,7 @@ export default function AboutSection() {
                           "Redis",
                           "Linux",
                           "Nginx",
-                          "AWS",
+                          "Google Cloud",
                         ].map((skill, index) => (
                           <Badge
                             key={index}

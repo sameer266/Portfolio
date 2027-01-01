@@ -3,9 +3,11 @@
 import * as THREE from "three"
 import { tiki, type Batch } from "./kit"
 import { WORK } from "./rig"
+import { SHOP } from "./places"
 
 /** where the carver sits, and which way he faces; read by people.ts */
-export const CARVER = { x: 11.4, z: 5.7, face: 0.05 }
+const SEAT = [11.4, 5.7] as const, [cx, cz] = SHOP.at(...SEAT)
+export const CARVER = { x: cx, z: cz, face: 0.05 + SHOP.ry }
 
 /** b stands in front of the workshop, facing the square: x runs along the wall, z out into the square */
 export function buildCraft(scene: THREE.Object3D, b: Batch) {
@@ -22,7 +24,7 @@ export function buildCraft(scene: THREE.Object3D, b: Batch) {
   // shavings: thin curls, thick round the work and scattered beyond
   let s = 77; const rnd = (a = 0, c = 1) => { s = (s * 16807) % 2147483647; return a + (c - a) * ((s & 0xffffff) / 0xffffff) }
   const curl = new THREE.PlaneGeometry(0.02, 1, 1, 9), p = curl.attributes.position; for (let i = 0; i < p.count; i++) { const a = (p.getY(i) + 0.5) * 5.2, r = 0.011 + 0.0022 * a; p.setXYZ(i, p.getX(i) + 0.0035 * a, r * Math.sin(a) + 0.014, r * Math.cos(a)) } curl.computeVertexNormals()
-  const N = 900, m = new THREE.InstancedMesh(curl, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), N), q = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < N; i++) { const a = rnd(0, 6.283), d = Math.pow(rnd(), 1.7) * 1.9, k = rnd(0.45, 1.05), l = rnd(0.55, 1); q.position.set(CARVER.x - 0.05 + Math.cos(a) * d * 0.8, 0.045, CARVER.z + 0.75 + Math.sin(a) * d); q.rotation.set(rnd(-0.4, 0.4), rnd(0, 6.283), rnd(-0.4, 0.4)); q.scale.set(k, k, k * rnd(0.8, 1.5)); q.updateMatrix(); m.setMatrixAt(i, q.matrix); m.setColorAt(i, c.setRGB(0.4 * l, 0.235 * l, 0.115 * l)) } m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m)
+  const N = 900, m = new THREE.InstancedMesh(curl, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), N), q = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < N; i++) { const a = rnd(0, 6.283), d = Math.pow(rnd(), 1.7) * 1.9, k = rnd(0.45, 1.05), l = rnd(0.55, 1); q.position.set(...SHOP.p([SEAT[0] - 0.05 + Math.cos(a) * d * 0.8, 0.045, SEAT[1] + 0.75 + Math.sin(a) * d])); q.rotation.set(rnd(-0.4, 0.4), rnd(0, 6.283), rnd(-0.4, 0.4)); q.scale.set(k, k, k * rnd(0.8, 1.5)); q.updateMatrix(); m.setMatrixAt(i, q.matrix); m.setColorAt(i, c.setRGB(0.4 * l, 0.235 * l, 0.115 * l)) } m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m)
 }
 
 /** what he holds: a mallet in the right hand, a chisel in the left */

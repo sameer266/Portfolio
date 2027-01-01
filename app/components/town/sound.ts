@@ -1,6 +1,12 @@
-// The sound of the town: a slow, bright tune on bamboo flute, plucked strings, soft hand drum and singing bowls, made in the
-// browser, with water by day, crickets by night, and real recordings of the birds that live round a Bhaktapur square
-// (cut by scripts/town/birdsong.py). Nothing plays or loads until the visitor asks for it.
+// The sound of the town: recorded music (bansuri, sitar and tabla, then sarod and dilruba; a slow flute at night), with rests in
+// which only the square is heard: birds by day, crickets by night, water, steps, bells. The music is made ready by
+// scripts/town/music.py, the birds by birdsong.py. Nothing plays or loads until the visitor asks for it.
+
+/** a piece of music: its file in s/ and its key, in semitones from D, so that the small notes of the town agree with it */
+type Piece = { file: string; key: number }
+const LIGHT: Piece[] = [{ file: "bombay", key: -2 }, { file: "dhaka", key: 0 }], DARK: Piece[] = [{ file: "river", key: 5 }]
+/** seconds without music between two pieces */
+const REST = 14
 
 /** where each recording sits in birds.mp3: start and length in seconds */
 const CLIPS = {
@@ -10,23 +16,11 @@ const CLIPS = {
 /** a pigeon close by: which side it is on now and in a moment (-1 left, 1 right), how far off, and whether it is taking off */
 export type Wing = { from: number; to: number; far: number; up: boolean }
 
-/** D major pentatonic (D E F# A B), counted in steps; 0 = the D above middle C */
-const STEPS = [0, 2, 4, 7, 9], hz = (step: number) => 293.66 * Math.pow(2, Math.floor(step / 5) + STEPS[((step % 5) + 5) % 5] / 12)
-const BEAT = 0.36, BAR = BEAT * 6 // a gentle six
-/** the tune: [step, beats] with null for a breath; each line lasts two bars */
-type Line = [number | null, number][]
-const TUNE: Line[] = [
-  [[3, 2], [4, 1], [5, 3], [4, 1], [3, 1], [2, 1], [3, 3]],
-  [[2, 2], [3, 1], [4, 2], [3, 1], [2, 1], [1, 1], [0, 1], [1, 3]],
-  [[3, 2], [4, 1], [5, 2], [7, 1], [6, 1], [5, 1], [4, 1], [5, 3]],
-  [[4, 1], [3, 1], [2, 1], [1, 2], [2, 1], [0, 4], [null, 2]],
-  [[5, 3], [7, 2], [6, 1], [5, 2], [4, 1], [5, 3]],
-  [[4, 2], [5, 1], [4, 1], [3, 1], [2, 1], [3, 4], [null, 2]],
-]
-/** which lines follow each other; -1 leaves the flute silent so the strings and birds can be heard */
-const FORM = [0, 1, 2, 3, -1, -1, 4, 5, 2, 3, -1, -1], NIGHT_FORM = [5, -1, -1, 3, -1, -1]
-/** chords under it, one a bar: root and two more notes of the scale */
-const CHORDS = [[0, 2, 3], [4, 0, 2], [0, 3, 5], [3, 1, 5]]
+/** a pentatonic scale counted in steps; 0 = the D above middle C, moved to the key of the piece that plays */
+let key = 0
+const STEPS = [0, 2, 4, 7, 9], hz = (step: number) => 293.66 * Math.pow(2, Math.floor(step / 5) + (STEPS[((step % 5) + 5) % 5] + key) / 12)
+/** the birds and crickets are thought up in stretches of about two seconds */
+const BAR = 2.16
 
 type Kit = ReturnType<typeof instruments>
 function instruments(c: BaseAudioContext, dest: AudioNode) {
@@ -34,7 +28,7 @@ function instruments(c: BaseAudioContext, dest: AudioNode) {
   // one warm room for everything
   const mix = c.createGain(), soft = c.createBiquadFilter(), level = c.createDynamicsCompressor(), room = c.createConvolver(), wet = c.createGain(); soft.type = "lowpass"; soft.frequency.value = 7200; soft.Q.value = 0.3; level.threshold.value = -16; level.ratio.value = 3; level.attack.value = 0.02; level.release.value = 0.35
   let l = 0; room.buffer = buffer(2.8, (_, t) => { l += (Math.random() * 2 - 1 - l) * (0.5 * Math.exp(-t * 1.1) + 0.06); return l * Math.exp(-t * 2.1) * Math.min(1, t * 60) }, 2); wet.gain.value = 0.55; mix.connect(soft); mix.connect(room); room.connect(wet).connect(soft); const loud = c.createGain(); loud.gain.value = 1.8; soft.connect(level).connect(loud).connect(dest)
-  const bus = (v: number, pan = 0) => { const g = c.createGain(), p = c.createStereoPanner(); g.gain.value = v; p.pan.value = pan; g.connect(p).connect(mix); return g }, flutes = bus(0.6, -0.12), strings = bus(0.95, 0.22), bowls = bus(0.5), drums = bus(0.6, 0.08), pads = bus(0.5), wild = bus(0.5), aviary = bus(0.9)
+  const bus = (v: number, pan = 0) => { const g = c.createGain(), p = c.createStereoPanner(); g.gain.value = v; p.pan.value = pan; g.connect(p).connect(mix); return g }, strings = bus(0.95, 0.22), bowls = bus(0.5), wild = bus(0.5), aviary = bus(0.9)
   const hiss = buffer(3, () => Math.random() * 2 - 1), plucks = new Map<number, AudioBuffer>()
   /** a plucked string that really rings: a burst of noise going round and round, losing its edge */
   const string = (f: number) => { const k = Math.round(f * 10); let b = plucks.get(k); if (!b) { const N = rate / f, n = Math.floor(N - 0.5), fr = N - 0.5 - n, ring = new Float32Array(n + 2); let s = 0; for (let i = 0; i < ring.length; i++) { s += (Math.random() * 2 - 1 - s) * 0.42; ring[i] = s } let p = 0, last = 0; const L = ring.length; b = buffer(2.2, (_, t) => { const a = ring[p], e = ring[(p + 1) % L], v = a + (e - a) * (1 - fr), o = (v + last) * 0.5 * 0.9972; last = v; ring[(p + n) % L] = o; p = (p + 1) % L; return a * Math.min(1, t * 900) * Math.min(1, (2.2 - t) * 4) }); plucks.set(k, b) } return b }
@@ -55,58 +49,47 @@ function instruments(c: BaseAudioContext, dest: AudioNode) {
       if (Math.random() < 0.055) call("kite", q(), 0.17, side(), 0.5 + Math.random() * 0.4)
     },
     pluck: (step: number, at: number, v = 0.3) => play(string(hz(step)), at, v, strings),
-    /** a whole line in one breath: one voice that slides from note to note, with vibrato that opens on long notes */
-    flute(line: Line, at: number, v = 0.2) {
-      const total = line.reduce((s, [, n]) => s + n, 0) * BEAT, o = c.createOscillator(), o2 = c.createOscillator(), h = c.createGain(), env = c.createGain(), vib = c.createOscillator(), depth = c.createGain(), air = c.createBufferSource(), band = c.createBiquadFilter(), breath = c.createGain(); o.type = "sine"; o2.type = "triangle"; h.gain.value = 0.16; vib.frequency.value = 5; depth.gain.value = 0; air.buffer = hiss; air.loop = true; band.type = "bandpass"; band.Q.value = 5; breath.gain.value = 0.10
-      vib.connect(depth); for (const q of [o, o2]) { depth.connect(q.detune); q.start(at); q.stop(at + total + 0.6) } vib.start(at); vib.stop(at + total + 0.6); air.start(at); air.stop(at + total + 0.6); o.connect(env); o2.connect(h).connect(env); air.connect(band).connect(breath).connect(env); env.gain.setValueAtTime(0, at); env.connect(flutes)
-      let t = at, first = true; for (const [step, beats] of line) { const len = beats * BEAT; if (step === null) { env.gain.setTargetAtTime(0, t, 0.12); t += len; first = true; continue } const f = hz(step), slide = first ? 0.001 : 0.022; for (const q of [o, o2]) { if (first) q.frequency.setValueAtTime(f * 0.965, t); q.frequency.setTargetAtTime(f, t, first ? 0.03 : slide) } band.frequency.setTargetAtTime(f * 2, t, 0.03)
-        const top = v * (0.86 + 0.14 * Math.min(1, beats / 3)); env.gain.setTargetAtTime(top * 0.72, t, 0.02); env.gain.setTargetAtTime(top, t + 0.06, first ? 0.09 : 0.06); if (beats >= 3) env.gain.setTargetAtTime(top * 0.7, t + len * 0.6, 0.25); depth.gain.setTargetAtTime(beats >= 2 ? 13 : 3, t + 0.18, 0.2); depth.gain.setTargetAtTime(2, t + len - 0.05, 0.05); t += len; first = false } env.gain.setTargetAtTime(0, t - 0.06, 0.13)
-    },
-    /** singing bowl or small bell, tuned to the scale so it always agrees with the tune */
+    /** singing bowl or small bell, tuned to the scale so it always agrees with the music */
     bowl(step: number, at: number, v = 0.12, dur = 6) { const f = hz(step); for (const [m, a, d] of [[1, 1, 1], [1.003, 0.6, 0.95], [2, 0.34, 0.6], [3, 0.12, 0.4], [4.02, 0.05, 0.25]]) sine(f * m, f * m, at, dur * d, v * a, bowls, 0.012) },
-    /** madal: a round low stroke and a light high one, played with the fingers */
-    madal(low: boolean, at: number, v: number) { if (low) { sine(128, 84, at, 0.5, v, drums, 0.006); sine(230, 180, at, 0.12, v * 0.25, drums, 0.003) } else { sine(392, 370, at, 0.2, v * 0.5, drums, 0.003); sine(790, 740, at, 0.07, v * 0.16, drums, 0.002) } },
-    /** a soft bed of long notes */
-    pad(steps: number[], at: number, dur: number, v: number) { for (const s of steps) for (const cents of [-5, 5]) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = "triangle"; o.frequency.value = hz(s - 5); o.detune.value = cents; f.type = "lowpass"; f.frequency.value = 760; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + dur * 0.45); g.gain.linearRampToValueAtTime(0, at + dur * 1.35); o.connect(f).connect(g).connect(pads); o.start(at); o.stop(at + dur * 1.4) } },
     bird(at: number) { const f = 2100 + Math.random() * 900, n = 2 + Math.floor(Math.random() * 3), v = 0.018 + Math.random() * 0.014, up = Math.random() < 0.6; for (let i = 0; i < n; i++) sine(f * (1 + i * 0.06), f * (up ? 1.22 : 0.86) * (1 + i * 0.06), at + i * 0.17, 0.13, v, wild, 0.03) },
     cricket(at: number) { for (let i = 0; i < 5; i++) sine(3900, 3880, at + i * 0.07, 0.05, 0.006, wild, 0.012) },
   }
 }
 
-/** writes one bar of music */
-function bar(k: Kit, n: number, at: number, night: number) {
-  const dark = night > 0.5, chord = CHORDS[n % 4], form = dark ? NIGHT_FORM : FORM, line = form[Math.floor(n / 2) % form.length], lift = (n % 24) / 24
-  if (n % 2 === 0) k.pad([chord[0], chord[1], chord[2] - 5], at, BAR * 2, 0.022)
-  if (n % 2 === 0 && line >= 0 && n > 1) k.flute(dark ? TUNE[line].map(([s, b]) => [s === null ? null : s - 2, b] as [number | null, number]) : TUNE[line], at, dark ? 0.12 : 0.17)
-  const arp = dark ? [chord[0], null, null, chord[2], null, null] : [chord[0], null, chord[1], chord[2], chord[1] + 5, chord[1]]; arp.forEach((s, i) => { if (s !== null && (line < 0 || i % 2 === 0 || i === 3)) k.pluck(i ? s : s - 5, at + i * BEAT + Math.random() * 0.012, (i ? 0.16 : 0.24) * (dark ? 0.7 : 1) * (0.85 + Math.random() * 0.3)) })
-  if (!dark && lift > 0.16) ([[1, 0], [0, 2], [0, 3], [1, 4.5], [0, 5]] as const).forEach(([low, b]) => k.madal(!!low, at + b * BEAT, (low ? 0.15 : 0.07) * (0.85 + Math.random() * 0.3)))
-  if (n % 8 === 0) k.bowl(dark ? 0 : 5, at, dark ? 0.09 : 0.06, 8); if (dark && n % 8 === 5) k.bowl(3, at, 0.05, 7)
-  if (!dark && k.real) k.chorus(at); else if (!dark && Math.random() < 0.45) k.bird(at + Math.random() * BAR); if (dark && Math.random() < 0.6) k.cricket(at + Math.random() * BAR)
-}
-/** plays a stretch of music into any audio context; also used to check loudness without listening */
-export function perform(c: BaseAudioContext, seconds: number, night: number, birds?: AudioBuffer) { const k = instruments(c, c.destination); if (birds) k.recordings = birds; for (let n = 0; n * BAR < seconds; n++) bar(k, n, 0.1 + n * BAR, night) }
+/** the living things of one stretch of time */
+function nature(k: Kit, at: number, night: number) { if (night > 0.5) { if (Math.random() < 0.6) k.cricket(at + Math.random() * BAR) } else if (k.real) k.chorus(at); else if (Math.random() < 0.45) k.bird(at + Math.random() * BAR) }
 
 export function createSound(base = "/town") {
-  let ctx: AudioContext | null = null, out: GainNode, kit: Kit, water: GainNode, breeze: GainNode, timer = 0, last = -9, on = false, night = 0, next = 0, count = 0, nap = 0
+  let ctx: AudioContext | null = null, out: GainNode, kit: Kit, water: GainNode, breeze: GainNode, timer = 0, last = -9, on = false, night = 0, next = 0, nap = 0, tune: HTMLAudioElement | null = null, music: GainNode, soft = false, dark = false, due = false, turn = 0, wait = 0, swap = 0
   const start = () => {
     ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); kit = instruments(ctx, out)
+    // one player for all pieces: phones only let a player start that was once started by a touch
+    tune = new Audio(); tune.preload = "auto"; music = ctx.createGain(); music.gain.value = 0; ctx.createMediaElementSource(tune).connect(music).connect(out); tune.onended = () => rest(REST); tune.onerror = () => rest(REST * 2); dark = night > 0.5; begin()
     const c = ctx, k = kit; void fetch(`${base}/s/birds.mp3`).then((q) => (q.ok ? q.arrayBuffer() : Promise.reject(new Error(String(q.status))))).then((b) => c.decodeAudioData(b)).then((b) => { k.recordings = b }).catch(() => { /* the small made-up chirps stay */ })
     // a small stream and a light breeze, both rounded off so they never hiss
     const loop = (f: number, q: number, type: BiquadFilterType) => { const s = ctx!.createBufferSource(), b = ctx!.createBiquadFilter(), g = ctx!.createGain(); s.buffer = kit.hiss; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(kit.wild); s.start(); return g }; water = loop(1150, 0.7, "bandpass"); breeze = loop(300, 0.2, "lowpass"); breeze.gain.value = 0.02
     next = ctx.currentTime + 0.25; timer = window.setInterval(tick, 400)
   }
-  const tick = () => { if (!ctx || !on || ctx.state !== "running") return; if (next < ctx.currentTime) next = ctx.currentTime + 0.1; while (next < ctx.currentTime + 1.6) { bar(kit, count++, next, night); next += BAR }; if (Math.random() < 0.2) breeze.gain.setTargetAtTime(0.012 + Math.random() * 0.03, ctx.currentTime, 1.5) }
-  const hush = () => { if (!ctx || !on) return; if (document.hidden) void ctx.suspend(); else void ctx.resume() }; document.addEventListener("visibilitychange", hush)
+  const list = () => (dark ? DARK : LIGHT), level = () => (soft ? 0.34 : 0.85)
+  /** music down, or up again */
+  const fade = (to: number, sec: number) => { if (!ctx) return; const t = ctx.currentTime; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(to, t, sec / 3) }
+  const begin = () => { if (!tune) return; if (!on || document.hidden) { due = true /* as soon as somebody listens again */; return } due = false; const p = list()[turn % list().length]; key = p.key; tune.src = `${base}/s/${p.file}.mp3`; fade(level(), 0.6); tune.play().catch(() => { /* the visitor has left or switched off; the next touch of the button starts it */ }) }
+  const rest = (sec: number) => { clearTimeout(wait); turn++; wait = window.setTimeout(begin, sec * 1000) }
+  const tick = () => { if (!ctx || !on || ctx.state !== "running") return; if (next < ctx.currentTime) next = ctx.currentTime + 0.1; while (next < ctx.currentTime + 1.6) { nature(kit, next, night); next += BAR }; if (night > 0.5 !== dark) { dark = night > 0.5; turn = 0; clearTimeout(wait); clearTimeout(swap); fade(0, 2.4); swap = window.setTimeout(begin, 2600) }; if (Math.random() < 0.2) breeze.gain.setTargetAtTime(0.012 + Math.random() * 0.03, ctx.currentTime, 1.5) }
+  const hush = () => { if (!ctx || !on) return; if (document.hidden) { tune?.pause(); void ctx.suspend() } else { void ctx.resume(); resume() } }, resume = () => { if (due) begin(); else if (tune?.src && tune.paused && !tune.ended) void tune.play().catch(() => {}) }; document.addEventListener("visibilitychange", hush)
   return {
-    async toggle(v: boolean) { on = v; clearTimeout(nap); if (v && !ctx) start(); if (!ctx) return; if (v) { await ctx.resume(); if (ctx && on) tick() } if (!ctx) return; out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, on ? 0.7 : 0.25); if (!on) nap = window.setTimeout(() => { if (!on) void ctx?.suspend() }, 1500) },
+    async toggle(v: boolean) { on = v; clearTimeout(nap); if (v && !ctx) start(); else if (v) resume(); if (!ctx) return; if (v) { await ctx.resume(); if (ctx && on) tick() } if (!ctx) return; out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, on ? 0.7 : 0.25); if (!on) nap = window.setTimeout(() => { if (!on) { tune?.pause(); void ctx?.suspend() } }, 1500) },
     /** the bowl that is struck when day turns to night and back */
     bell(k = 1) { if (!ctx || !on) return; const t = ctx.currentTime; kit.bowl(k < 1 ? 0 : 5, t, 0.16, 7); kit.bowl(k < 1 ? 3 : 8, t + 0.28, 0.08, 6) },
     /** touching something plays two notes of the scale */
     knock() { if (!ctx || !on) return; const s = 5 + Math.floor(Math.random() * 4); kit.pluck(s, ctx.currentTime, 0.26); kit.pluck(s + 2, ctx.currentTime + 0.09, 0.2) },
+    /** a shoe on brick, softer or harder */
+    step(k: number) { if (!ctx || !on) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = kit.hiss; f.type = "lowpass"; f.frequency.value = 520 + Math.random() * 260 + 300 * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.085 * k, t + 0.006); g.gain.setTargetAtTime(0, t + 0.012, 0.028); s.connect(f).connect(g).connect(kit.wild); s.start(t, Math.random() * 2); s.stop(t + 0.25) },
     /** wings: the real wingbeats of a pigeon, passing from one side to the other as the bird does */
     wings(w: Wing) { if (!ctx || !on) return; const t = ctx.currentTime + 0.01, near = Math.max(0, 1 - w.far / 17); if (kit.real) { kit.call("wings", t, (w.up ? 0.95 : 0.8) * near * near + 0.035, w.from, 1 - near, (w.up ? 0.98 : 0.8) + Math.random() * 0.12, w.to); return } if (t - last < 0.5) return; last = t
       const c = ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), v = 0.14 * near; s.buffer = kit.hiss; f.type = "bandpass"; f.frequency.value = 900 + Math.random() * 500; f.Q.value = 0.8; g.gain.setValueAtTime(0, t); for (let i = 0; i < 14; i++) { const q = t + i * (0.085 + Math.random() * 0.02), k = v * Math.exp(-i * 0.2); g.gain.setTargetAtTime(k, q, 0.012); g.gain.setTargetAtTime(k * 0.12, q + 0.035, 0.018) } g.gain.setTargetAtTime(0, t + 1.5, 0.1); s.connect(f).connect(g).connect(kit.wild); s.start(t, Math.random()); s.stop(t + 2.2) },
-    set(n: number, nearWater: number) { night = n; if (ctx && on) water.gain.setTargetAtTime(nearWater * 0.11, ctx.currentTime, 0.4) },
-    dispose() { clearInterval(timer); clearTimeout(nap); document.removeEventListener("visibilitychange", hush); void ctx?.close(); ctx = null },
+    /** n: how dark it is; talk: somebody is speaking, so the music steps back */
+    set(n: number, nearWater: number, talk = false) { night = n; if (talk !== soft) { soft = talk; if (on && music && !tune?.paused) fade(level(), 1.2) } if (ctx && on) water.gain.setTargetAtTime(nearWater * 0.11, ctx.currentTime, 0.4) },
+    dispose() { clearInterval(timer); for (const t of [nap, wait, swap]) clearTimeout(t); if (tune) { tune.onended = tune.onerror = null; tune.pause(); tune.removeAttribute("src"); tune = null } document.removeEventListener("visibilitychange", hush); void ctx?.close(); ctx = null },
   }
 }

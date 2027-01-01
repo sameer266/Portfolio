@@ -1,5 +1,6 @@
 // Birds in the air: a flock of pigeons wheeling round the temple, kites soaring above it, and the pigeons on the ground,
 // which burst up when somebody walks at them, circle once or twice and come back down to where they were.
+import { inDurbar } from "./places"
 import * as THREE from "three"
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a)
 import { U } from "./materials"
@@ -73,8 +74,10 @@ function fly(b: Bird, wish: THREE.Vector3, dt: number, grip: number, t: number) 
   const side = (push.x * b.v.z - push.z * b.v.x) / Math.max(0.6, flat); b.bank += (-Math.max(-1.15, Math.min(1.15, Math.atan(side / 9.8))) - b.bank) * Math.min(1, dt * 5); b.pitch += (Math.asin(Math.max(-0.85, Math.min(0.85, b.v.y / Math.max(1.5, speed)))) * 0.8 + b.flare * 0.7 - b.pitch) * Math.min(1, dt * 6)
   const glide = b.v.y < -0.35 && b.flare < 0.1 && Math.sin(t * 0.9 + b.seed) > -0.35, a = glide ? 0.04 : Math.min(1.12, 0.62 + Math.max(0, b.v.y) * 0.09 + b.flare * 0.4); b.amp += (a - b.amp) * Math.min(1, dt * 7); b.phase += dt * 6.283 * b.rate * (glide ? 2 : 5.4 + Math.max(0, b.v.y) * 0.55 + b.flare * 2)
 }
+/** middle of the round: the square where the visitor is; the flock flies over with them */
+const HOMES = [[-4, -8], [-122, -52]], home = new THREE.Vector2(...HOMES[1])
 /** the road the flock follows round the temple */
-const road = (t: number, out: THREE.Vector3) => { const a = 0.35 * t * 0.92 + 0.35 * Math.sin(t * 0.17); return out.set(-4 + Math.cos(a) * (25 + 3 * Math.sin(t * 0.13)), 20.5 + 2.6 * Math.sin(a * 2 + 0.8) + 1.4 * Math.sin(t * 0.31), -8 + Math.sin(a) * 24) }
+const road = (t: number, out: THREE.Vector3) => { const a = 0.35 * t * 0.92 + 0.35 * Math.sin(t * 0.17); return out.set(home.x + Math.cos(a) * (25 + 3 * Math.sin(t * 0.13)), 20.5 + 2.6 * Math.sin(a * 2 + 0.8) + 1.4 * Math.sin(t * 0.31), home.y + Math.sin(a) * 24) }
 
 export type Ground = { x: number; z: number; r: number; p: number; k: number; /** which flock on the ground it belongs to */ c: number }
 export function buildBirds(scene: THREE.Scene, ground: Ground[], centres: number[][], tier: number) {
@@ -101,9 +104,9 @@ export function buildBirds(scene: THREE.Scene, ground: Ground[], centres: number
       const show = night < 0.5; let burst = 0; heard.length = 0; quiet -= dt; pigeons.begin(); kites.begin()
       if (show && dt > 0) {
         // the flock: everyone keeps a loose place behind the leader, and the whole shape stretches and folds
-        if (!calm) { ft += dt
+        if (!calm) { ft += dt; { const [hx, hz] = HOMES[inDurbar(eye.x) ? 1 : 0], L = Math.hypot(hx - home.x, hz - home.y), k = L ? Math.min(1, (dt * 9) / L) : 0; home.x += (hx - home.x) * k; home.y += (hz - home.y) * k }
           if (visit < 0) { if (free) next -= dt; if (next <= 0 && free) { // only when the temple does not stand between the flock and the visitor
-            road(ft + VISIT * 0.3, lead); spot.set(eye.x - Math.sin(gaze) * 8, Math.max(eye.y + 4.2, 13), eye.z - Math.cos(gaze) * 8); const ax = lead.x + 4, az = lead.z + 8, bx = spot.x + 4, bz = spot.z + 8; if (ax * bx + az * bz > 0.05 * Math.hypot(ax, az) * Math.hypot(bx, bz)) { road(ft + VISIT * 0.3 + 0.2, leadV).sub(lead); gazeAt = gaze; sweep = leadV.x * Math.cos(gaze) - leadV.z * Math.sin(gaze) < 0 ? -1 : 1; visit = 0; next = rnd(20, 34) } else if (next < -20) next = 6 } }
+            road(ft + VISIT * 0.3, lead); spot.set(eye.x - Math.sin(gaze) * 8, Math.max(eye.y + 4.2, 13), eye.z - Math.cos(gaze) * 8); const ax = lead.x - home.x, az = lead.z - home.y, bx = spot.x - home.x, bz = spot.z - home.y; if (ax * bx + az * bz > 0.05 * Math.hypot(ax, az) * Math.hypot(bx, bz)) { road(ft + VISIT * 0.3 + 0.2, leadV).sub(lead); gazeAt = gaze; sweep = leadV.x * Math.cos(gaze) - leadV.z * Math.sin(gaze) < 0 ? -1 : 1; visit = 0; next = rnd(20, 34) } else if (next < -20) next = 6 } }
           else if ((visit += dt / VISIT) >= 1) visit = -1
           lane(visit, lead); ft += 0.1; lane(visit + 0.1 / VISIT, leadV).sub(lead).multiplyScalar(10); ft -= 0.1; const h = Math.atan2(leadV.x, leadV.z), ch = Math.cos(h), sh = Math.sin(h), k = 1 + 0.35 * Math.sin(ft * 0.4); for (const b of flock) { const ox = b.o.x * k + Math.sin(ft * 0.7 + b.seed) * 0.7, oy = b.o.y + Math.sin(ft * 0.9 + b.seed * 2) * 0.5, oz = b.o.z / k + Math.sin(ft * 0.5 + b.seed * 3) * 0.9; aim.set(lead.x + ox * ch + oz * sh, lead.y + oy, lead.z - ox * sh + oz * ch); if (!begun) { b.p.copy(aim); b.v.copy(leadV) } want.copy(aim).sub(b.p); if (want.lengthSq() > 500) want.setLength(12.5); else want.multiplyScalar(0.8).clampLength(0, 7).add(leadV).clampLength(0, 16); fly(b, want, dt, 2.4, ft); listen(b, dt, eye, false, heard); pigeons.put(b) } begun = true }
         // kites: wide slow circles on still wings, with a few lazy beats now and then
