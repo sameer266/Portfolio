@@ -29,7 +29,7 @@ function plant(b: Batch, r: Dice, x: number, y: number, z: number, k = 1, n = 16
   for (let i = 0; i < n; i++) { const a = i * 2.4 + r(0, 0.6), L = k * r(0.24, 0.5), o = r(0.3, 0.8), w = k * r(0.022, 0.045), c = Math.cos(a), s = Math.sin(a), g = r(0.7, 1.35), m: V3 = [x + c * L * o * 0.45, base + L * 0.6, z + s * L * o * 0.45], e: V3 = [x + c * L * o, base + L * (1 - o * 0.35), z + s * L * o]; tinted(b, flower && i % 4 === 0 ? [0.6, 0.18, 0.02] : [0.05 * g, 0.13 * g, 0.03 * g], () => b.quad("cloth", [x, base, z], [m[0] + s * w, m[1], m[2] - c * w], e, [m[0] - s * w, m[1], m[2] + c * w], UV, [0.6, 0.95, 1.2, 0.95])) }
 }
 /** parasol over a table */
-function parasol(b: Batch, x: number, y: number, z: number, R: number, c: V3, n = 8) {
+export function parasol(b: Batch, x: number, y: number, z: number, R: number, c: V3, n = 8) {
   tinted(b, [0.3, 0.28, 0.26], () => b.box("cloth", x - 0.02, x + 0.02, y, y + 2.35, z - 0.02, z + 0.02, "yY")); const P = (i: number, k: number, h: number): V3 => { const a = (-i / n) * Math.PI * 2; return [x + Math.cos(a) * R * k, y + h, z + Math.sin(a) * R * k] }
   for (let i = 0; i < n; i++) { const g = i % 2 ? 0.86 : 1.08; tinted(b, [c[0] * g, c[1] * g, c[2] * g], () => { b.quad("cloth", P(i, 1, 1.98), P(i + 1, 1, 1.98), P(i + 1, 0.04, 2.42), P(i, 0.04, 2.42), UV, [0.9, 0.9, 1.15, 1.15]); b.quad("cloth", P(i, 1.01, 1.86), P(i + 1, 1.01, 1.86), P(i + 1, 1, 1.98), P(i, 1, 1.98), UV, 0.82) }) }
 }

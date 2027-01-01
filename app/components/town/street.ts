@@ -9,7 +9,7 @@ import { picture, PICTURES, sign, THANGKAS } from "./signs"
 export type Trade = "cloth" | "thangka" | "mask" | "statue" | "wood" | "bowls" | "bead" | "clay" | "grain" | "basket" | "art"
 /** the middle of a house front on the ground, facing (sin ry, cos ry). shop: the ground floor is the open hall that house() builds.
  *  wall: a blank wall that looks on to the street gets a shopfront of its own, w metres wide, on a step as high as the plinth. Without a trade one is chosen */
-export type Front = { x: number; z: number; ry: number; w: number; d: number; shop: boolean; plinth: number; trade?: Trade; wall?: boolean }
+export type Front = { x: number; z: number; ry: number; w: number; d: number; shop: boolean; plinth: number; trade?: Trade; wall?: boolean; /** has an awning already */ covered?: boolean }
 
 type Dice = (a?: number, b?: number) => number
 const dice = (n: number): Dice => { let s = (Math.abs(Math.floor(n)) % 2147483646) + 1; const f: Dice = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + (b - a) * ((s & 0xffffff) / 0xffffff) }; f(); f(); return f }
@@ -216,7 +216,7 @@ function front(b: Batch, q: Shapes, r: Dice, f: Front, trade: Trade, id: SignId,
   // what can be made out in the dark of the shop
   if (trade === "cloth") for (const e of [-0.5, 0.05, 0.55]) garment(b, r, e * D, P + 1.98, 0.03, r(0.5, 0.75), pick(r, DYES), pick(r, DYES), false); else pinned(b, q, r, trade, -D * 0.85, D * 0.85, P + 1.25, P + 1.98, 0.02, false)
   const a = D + 0.34, c = x - 0.06; for (const e of [-1, 1]) if (c - a > 0.24) { const [u, v] = e < 0 ? [-c, -a] : [a, c]; panel(b, u, v, P + 0.75, P + 2.12, 0.012); pinned(b, q, r, trade === "statue" ? "mask" : trade, u + 0.02, v - 0.02, P + 0.86, P + 2.08, 0.018, fine); if (v - u > 0.4) stocked(b, q, r, trade, u - 0.02, v + 0.02, P, z - 0.05, 3, fine); else q.marigold.at(b, (u + v) / 2, P, 0.36, r(0, 6), 1.2) }
-  if (r() < 0.35) awning(b, r, x, P + 0.1, 3, fine); boards(b, r, id, 2 * x - 0.1, P + 0.06, x)
+  if (r() < 0.35 && !f.covered) awning(b, r, x, P + 0.1, 3, fine); boards(b, r, id, 2 * x - 0.1, P + 0.06, x)
 }
 
 /** a house without a shop. Its door is a fifth of the width to the left or the right of the middle (house() throws a die), so both places stay free */

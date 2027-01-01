@@ -5,7 +5,7 @@ import { caps, gable, pagoda, slope, strutAt, valance, type Batch, type Mat, typ
 import { bhairavFront, lattice, museum, type Keepers } from "./fronts"
 import { falcha, lionPair } from "./falcha"
 import { fasidega } from "./fasidega"
-import { BHAIRAV, CAFE, CORNERS, DABALI, DOME, DURBAR, LIONS, PALACE_TURN, PONDS, REST, SMALL, TAHA, WESTGATE } from "./places"
+import { BHAIRAV, CAFE, CORNERS, DABALI, DOME, DURBAR, LIONS, PALACE_TURN, PONDS, REST, SMALL, TAHA } from "./places"
 
 type P2 = [number, number]
 /** corners seen from above, each side running left to right for somebody who stands in front of it */
@@ -165,15 +165,6 @@ function pond(b: Batch, w: number, d: number) {
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [u0, u1, v0, v1] = [i / n, (i + 1) / n, j / n, (j + 1) / n], X = (u: number) => -x + 2 * x * u, Z = (v: number) => z - 2 * z * v; b.quad("cloth", [X(u0), 0.2, Z(v0)], [X(u1), 0.2, Z(v0)], [X(u1), 0.2, Z(v1)], [X(u0), 0.2, Z(v1)], [0, 0, 1, 0, 1, 1, 0, 1], [green(u0, v0), green(u1, v0), green(u1, v1), green(u0, v1)]) }
   b.tint = [1, 1, 1]; for (let i = 0; i < 3; i++) b.box("stone", -1.4, 1.4, 0.1, 0.62 - i * 0.16, z - 0.4 * (i + 1), z - 0.4 * i, "yz")
 }
-/** the plastered gate at the west end of Durbar Square: a round arch between two piers, a scrolled gable on top */
-function westGate(b: Batch) {
-  const W = 3.4, R = 1.7, H = 3.1, Y = 5.6, z = 0.55, n = 14, uv = (p: V3) => [p[0] / 2, p[1] / 2]; b.tint = [1.05, 1.03, 0.98]
-  for (const q of [-1, 1]) { b.box("white", q > 0 ? R : -W, q > 0 ? W : -R, 0, H, -z, z, "yY", [0.75, 1]); b.push(q * (W - 0.35), 0); b.box("white", -0.5, 0.5, 0, 0.7, -z - 0.18, z + 0.18, "y", [0.7, 1]); b.box("white", -0.36, 0.36, 0.7, Y - 0.35, -z - 0.1, z + 0.1, "yY"); b.box("white", -0.5, 0.5, Y - 0.35, Y - 0.1, -z - 0.22, z + 0.22); b.lathe("white", [[0.34, Y - 0.1], [0.42, Y + 0.1], [0.36, Y + 0.45], [0.14, Y + 0.7], [0.18, Y + 0.8], [0.01, Y + 1.05]], 12); b.pop() }
-  for (let i = 0; i < n; i++) { const a = Math.PI - (Math.PI * i) / n, c = Math.PI - (Math.PI * (i + 1)) / n, P = (t: number, f: number): V3 => [Math.cos(t) * R, H + Math.sin(t) * R, f], T = (t: number, f: number): V3 => { const e = Math.abs(Math.cos(t)) * R; return [Math.cos(t) * R, Y + 0.95 * Math.max(0, 1 - e / 1.5) ** 0.6, f] }, p = P(a, z), q = P(c, z), u = T(c, z), v = T(a, z), P1 = P(a, -z), Q1 = P(c, -z), U1 = T(c, -z), V1 = T(a, -z)
-    b.quad("white", p, q, u, v, [p, q, u, v].flatMap(uv)); b.quad("white", Q1, P1, V1, U1, [Q1, P1, V1, U1].flatMap(uv)); b.quad("white", P1, Q1, q, p, [0, 0, 0.3, 0, 0.3, 0.5, 0, 0.5], 0.7); b.quad("white", v, u, U1, V1, [0, 0, 0.3, 0, 0.3, 0.5, 0, 0.5]) }
-  for (const q of [-1, 1]) b.box("white", q > 0 ? R : -W + 0.35, q > 0 ? W - 0.35 : -R, H, Y, -z, z, "yxX"); b.box("white", -W + 0.7, W - 0.7, Y - 0.62, Y - 0.42, -z - 0.09, z + 0.09); b.tint = [1, 1, 1]; b.lathe("gold", [[0.16, Y + 0.9], [0.2, Y + 1.0], [0.1, Y + 1.15], [0.13, Y + 1.25], [0.01, Y + 1.6]], 12)
-}
-
 export function buildDurbar(b: Batch, far: Batch, s: Stamps, o: Openings, x: Extra) {
   const at = (q: { x: number; z: number; ry: number }, f: () => void, k: Batch = b) => { k.push(q.x, 0, q.z, q.ry); f(); k.pop() }, D = DURBAR
   b.push(-129, 0, -67, PALACE_TURN); museum(b, s, o, x); b.pop()
@@ -184,19 +175,19 @@ export function buildDurbar(b: Batch, far: Batch, s: Stamps, o: Openings, x: Ext
   at(D.siddhi, () => { b.tint = SAND; shikhara(b, { steps: [[3.1, 0.6], [2.75, 0.55], [2.4, 0.5], [2.1, 0.45]], cella: 1.45, pillars: 0, base: 1.75, wall: 2.9, tower: 5.2, stairs: 0.8 }); b.tint = [1, 1, 1]; for (const q of [-1, 1]) { x.lion.at(b, q * 1.35, 1.25, 2.55, 0, 0.5); x.elephant.at(b, q * 1.45, 0.35, 3.75, 0, 0.42) } })
   at(D.pashupati, () => pagoda(b, s, o, [[7.3, 0.6], [6.2, 0.6]], 3.1, [{ roof: 6.1, wall: 3.1, y: 5.9, rise: 2.2, struts: 6 }, { roof: 3.9, wall: 1.9, y: 9.9, rise: 1.9, struts: 4 }], { stairs: 2.2 }))
   // Taha Falcha with its shrine, the falcha of the lower square, and the stone arcade by the old water tap
-  at(TAHA, () => falcha(b, s, o)); at(DOME, () => { b.tint = [1.2, 0.84, 0.72]; b.box("oldbrick", -1.4, 1.4, -0.2, 0.48, -1.4, 1.5, "yY", [0.7, 1]); b.tint = [1.6, 1.4, 1.2]; b.box("stone", -1.46, 1.46, 0.48, 0.58, -1.46, 1.56, ""); b.box("stone", -0.6, 0.6, -0.1, 0.29, 1.5, 1.85, "yz"); b.push(0, 0.56, 0, 0, 0.86); domed(b, o, 2.7, "white", [1.3, 0.62, 0.48]); b.pop() })
+  at(TAHA, () => falcha(b, s, o)); at(DOME, () => { b.push(0, 0.42) /* on the platform, see tadhi.ts */; b.tint = [1.2, 0.84, 0.72]; b.box("oldbrick", -1.4, 1.4, -0.2, 0.48, -1.4, 1.5, "yY", [0.7, 1]); b.tint = [1.6, 1.4, 1.2]; b.box("stone", -1.46, 1.46, 0.48, 0.58, -1.46, 1.56, ""); b.box("stone", -0.6, 0.6, -0.1, 0.29, 1.5, 1.85, "yz"); b.push(0, 0.56, 0, 0, 0.9); domed(b, o, 2.5, "white", [2.3, 1.25, 0.88]); b.pop(); b.pop() })
   for (const [x0, z0, ry, L, d] of REST) { b.push(x0, 0, z0, ry); sattal(b, s, o, L, d); b.pop() }
   at(D.redShrine, () => domed(b, o, 2.5, "dachi", [1.3, 0.62, 0.48])); at(D.stoneShrine, () => domed(b, o, 2.2, "stone", [1.3, 0.72, 0.55])); at(D.bell, () => talejuBell(b, s))
   b.push(-112.6, 0, -47.2, 0.234 - 0.42); for (let i = 0; i < 4; i++) for (const q of [-1, 1]) { b.push(q * 1.6, 0, -2.4 + i * 1.6); b.lathe("stone", [[0.2, 0], [0.2, 0.3], [0.14, 0.36], [0.14, 1.6], [0.24, 1.8], [0.24, 1.95]], 8); b.pop() } b.box("stone", -2.0, 2.0, 1.95, 2.3, -2.9, 2.9, "", [0.8, 1]); b.box("stone", -2.15, 2.15, 2.3, 2.42, -3.05, 3.05, ""); b.pop()
   // what the photographs from the air show behind the palace and at the two ends
-  for (const [x0, z0, w, d] of PONDS) { b.push(x0, 0, z0, PALACE_TURN); pond(b, w, d); b.pop() } at(WESTGATE, () => { westGate(b); for (const q of [-1, 1]) { b.box("white", q * 3.1 - 0.5, q * 3.1 + 0.5, 0, 0.8, 1.0, 2.6, "y", [0.7, 1]); x.lion.at(b, q * 3.1, 0.8, 1.8, 0, 0.75) } })
+  for (const [x0, z0, w, d] of PONDS) { b.push(x0, 0, z0, PALACE_TURN); pond(b, w, d); b.pop() }
   at(SMALL, () => { b.tint = [1.45, 0.8, 0.62]; shikhara(b, { steps: [[2.2, 0.5], [1.8, 0.4]], cella: 1.15, pillars: 0, base: 1.4, wall: 2.3, tower: 4.0, mat: "dachi", stairs: 0.7 }); b.tint = [1, 1, 1] })
   at(LIONS, () => lionPair(b, x.lion))
   at(D.fasidega, () => fasidega(b, o, x))
   // the temples at the west end
-  at(D.krishna, () => pagoda(far, s, o, [[6.4, 0.9], [5.4, 0.8]], 2.6, [{ roof: 5.0, wall: 2.6, y: 5.9, rise: 1.9, struts: 4 }, { roof: 3.2, wall: 1.6, y: 9.3, rise: 1.6, struts: 3 }], {}), far)
+  at(D.krishna, () => pagoda(b, s, o, [[6.9, 0.55], [6.2, 0.95]], 3.3, [{ roof: 6.1, wall: 3.3, y: 5.9, rise: 2.5, struts: 5 }, { roof: 3.7, wall: 1.9, y: 9.7, rise: 1.9, struts: 3 }], { arcade: false, valance: "red" }))
   at(D.kedarnath, () => { b.tint = [1.35, 0.8, 0.62]; shikhara(b, { steps: [[3.6, 0.6], [3.1, 0.5]], cella: 1.5, pillars: 0, base: 2.0, wall: 2.8, tower: 6.0, mat: "dachi", turrets: 0.7, stairs: 0.8 }); b.tint = [1, 1, 1] })
-  at(D.rameshwar, () => { b.tint = [1.12, 1.08, 1]; shikhara(b, { steps: [[2.8, 0.5]], cella: 1.2, pillars: 2, base: 2.1, wall: 2.6, tower: 4.2, mat: "white" }); b.tint = [1, 1, 1] }); at(D.badrinath, () => { b.push(0, 0, 0, 0, 0.42); pagoda(b, s, o, [[5.2, 0.6]], 2.8, [{ roof: 5.0, wall: 2.8, y: 5, rise: 2, struts: 3 }, { roof: 3.2, wall: 1.6, y: 8.2, rise: 1.6, struts: 2 }], { arcade: false }); b.pop() })
+  at(D.badrinath, () => { b.tint = [1.35, 0.8, 0.64]; shikhara(b, { steps: [[2.5, 0.5]], cella: 1.55, pillars: 0, base: 1.75, wall: 2.9, tower: 5.0, mat: "dachi", stairs: 0.7 }); b.tint = [1, 1, 1] })
 
   // ---- Taumadhi Square
   at(BHAIRAV, () => bhairavnath(b, s, o, x)); { const { x0, x1, z0, z1, h } = DABALI; b.box("dachi", x0, x1, -0.1, h - 0.1, z0, z1, "yY", [0.7, 1]); b.box("stone", x0 - 0.05, x1 + 0.05, h - 0.1, h, z0 - 0.05, z0 + 0.4, "y"); b.box("stone", x0 - 0.05, x1 + 0.05, h - 0.1, h, z1 - 0.4, z1 + 0.05, "y"); b.box("stone", x0 - 0.05, x0 + 0.4, h - 0.1, h, z0 + 0.4, z1 - 0.4, "yzZ"); b.box("stone", x1 - 0.4, x1 + 0.05, h - 0.1, h, z0 + 0.4, z1 - 0.4, "yzZ"); b.box("paving", x0 + 0.4, x1 - 0.4, h - 0.12, h - 0.02, z0 + 0.4, z1 - 0.4, "yxXzZ") }

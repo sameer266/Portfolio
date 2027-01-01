@@ -35,7 +35,7 @@ export const BHAIRAV = { x: 13.3, z: 14.1, ry: 0.137 - Math.PI / 2, w: 6.3, d: 5
 export const DURBAR = {
   column: { x: -128.7, z: -55.3, ry: PALACE_TURN + Math.PI }, bell: { x: -120.3, z: -55.6, ry: PALACE_TURN - Math.PI / 2 }, redShrine: { x: -124.2, z: -66.6, ry: PALACE_TURN }, stoneShrine: { x: -101.4, z: -65.4, ry: PALACE_TURN }, vatsala: { x: -118.7, z: -47.6, ry: PALACE_TURN - Math.PI / 2 },
   mandap: { x: -112, z: -60.5, ry: PALACE_TURN }, siddhi: { x: -95.3, z: -67.2, ry: PALACE_TURN }, yantra: { x: -90.5, z: -79, ry: 0.42 }, pashupati: { x: -110.7, z: -34.8, ry: -0.13 + Math.PI }, fasidega: { x: -86.2, z: -106, ry: 0.306 },
-  krishna: { x: -202.5, z: -39.8, ry: 0.27 }, kedarnath: { x: -174.3, z: -32.6, ry: 0.3 }, rameshwar: { x: -222, z: -43, ry: 0.27 }, badrinath: { x: -218.5, z: -28.4, ry: 0.27 },
+  krishna: { x: -202.5, z: -39.8, ry: 0.27 }, kedarnath: { x: -174.3, z: -32.6, ry: 0.3 }, rameshwar: { x: -215.8, z: -44.4, ry: PALACE_TURN }, badrinath: { x: -218.5, z: -28.4, ry: 0.27 },
 } as const
 /** Taha Falcha round the south-east corner of Durbar Square (falcha.ts): its inner corner on the map, the way the south wing faces. A, d = length and depth of the
  *  south wing (along +x), B, D = of the east wing (along +z); the heights of the lower step, the floor and the hall are measured in a photograph */

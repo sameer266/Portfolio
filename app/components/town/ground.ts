@@ -4,6 +4,8 @@ import { houses } from "./city"
 import { NYA } from "./nyatapola"
 import { COURT, DABALI, DURBAR, FALCHA, FASI, GOODS, OPEN_SOLIDS, out, PONDS, SHOP, SMALL, TAHA, TEMPLE, WESTGATE, Site, type Solid } from "./places"
 import { PLOTS } from "./plan"
+import { BESIDE } from "./tadhi"
+import { ENTRANCE, entrance, GATE } from "./khauma"
 import { QUARTER } from "./yalachhen"
 
 const { stair, foot, core, levels, sill } = NYA, STEPS = 36, RUN = (foot - core) / STEPS, CHEEK = 0.2, FLOOR = levels.reduce((a, l) => a + l[1], 0) + sill[1], UP = FLOOR / STEPS
@@ -63,15 +65,15 @@ function walls(trees: readonly { x: number; z: number }[]): Wall[] {
   // Fasidega: the room under the tower, the pillars of the porches, the guardians on their blocks
   { const S = new Site([0, 0], [D.fasidega.x, D.fasidega.z], D.fasidega.ry), o = { y0: 5 }; list.push(span(-2.9, 2.9, -2.2, 2.2, S, o), span(-2.2, 2.2, -2.9, 2.9, S, o), round(-4.25, 0, 0.6, S, { ...o, low: true })); for (const q of [-1, 1]) { for (const a of [5.1, 3.25]) for (const e of [-1, 1]) list.push(round(q * 1.22, e * a, 0.2, S, { ...o, low: true }), round(e * a, q * 1.22, 0.2, S, { ...o, low: true })); FASI.blocks.forEach(([z0, z1, y], i) => list.push(round(q * 1.6, (z0 + z1) / 2, [0.75, 0.55, 0.35][i], S, { y0: y - 0.6, y1: y + 1, low: true }))) } }
   // the quarter round Fasidega; nobody steps from the temple's terraces into the gardens behind it
-  for (const q of QUARTER.houses) list.push(behind(q)); for (const { h, ...q } of QUARTER.walls) list.push({ ...q, y0: -1, y1: h, low: h < 2 }); list.push(round(-57.4, -119, 1.05, undefined, { low: true })); { const S = new Site([0, 0], [D.fasidega.x, D.fasidega.z], D.fasidega.ry), q = QUARTER.rest, R = new Site([0, 0], [q.x, q.z], q.ry); list.push(span(-11.1, 11.3, -11.7, -10.62, S, { y0: -1, low: true }), span(-q.w / 2 - 0.3, q.w / 2, -q.d - 0.4, 0.2, R)) }
+  for (const q of [...QUARTER.houses, ...BESIDE.houses, ...ENTRANCE.houses]) list.push(behind(q)); for (const { h, ...q } of [...QUARTER.walls, ...BESIDE.walls, ...ENTRANCE.walls]) list.push({ ...q, y0: -1, y1: h, low: h < 2 }); list.push(round(-57.4, -119, 1.05, undefined, { low: true })); { const S = new Site([0, 0], [D.fasidega.x, D.fasidega.z], D.fasidega.ry), q = QUARTER.rest, R = new Site([0, 0], [q.x, q.z], q.ry); list.push(span(-11.1, 11.3, -11.7, -10.62, S, { y0: -1, low: true }), span(-q.w / 2 - 0.3, q.w / 2, -q.d - 0.4, 0.2, R)) }
   // the workshop: its front, and the carver's yard before it. The potters' wheel and pots
   list.push(span(15.9, 24, 0.6, 14.4, S), span(10.7, 12.7, 4.4, 7.4, S, { low: true }), span(11.4, 13.7, 9.8, 12.2, S, { low: true }))
   // the palace, open at the Golden Gate, and the court behind it
   list.push(span(-23.2, -16.2, -22, 7.5, C), span(-23.2, -16.2, 11.45, 24, C), span(-17.5, -16.7, 7.2, 8.92, C), span(-17.5, -16.7, 10.0, 11.6, C), span(-60, -36.6, -22, 24, C), span(-60, -23, -22, 3.75, C), span(-60, -22.6, 16.6, 24, C))
   list.push(span(-33, -29, 10.6, 14.6, C), span(-35, -31.8, 3.4, 5.35, C, { low: true }), span(-28.5, -26.1, 3.4, 4.4, C, { low: true }), span(-27.7, -26.5, 7.3, 8.5, C, { low: true }), span(-36.4, -33.6, 13.2, 16.0, C, { low: true }), round(-28.2, 9.4, 0.55, C, { low: true }), round(-24.3, 5.3, 0.65, C, { low: true }), round(-34.9, 8.0, 0.5, C, { low: true }))
   // what stands further out in Durbar Square
-  for (const [x, z] of PONDS) list.push({ ...box(x, z, 6.4, 7.8), low: true }); list.push(box(D.yantra.x, D.yantra.z, 3.4, 3.4, D.yantra.ry), box(D.krishna.x, D.krishna.z, 6.6, 6.6, D.krishna.ry), box(D.rameshwar.x, D.rameshwar.z, 2.9, 2.9, D.rameshwar.ry), box(D.badrinath.x, D.badrinath.z, 2.4, 2.4, D.badrinath.ry), box(SMALL.x, SMALL.z, 2.4, 2.4, SMALL.ry))
-  for (const q of [-1, 1]) { const c = Math.cos(WESTGATE.ry), n = Math.sin(WESTGATE.ry), u = q * 2.6; list.push(box(WESTGATE.x + u * c, WESTGATE.z - u * n, 1.1, 0.9, WESTGATE.ry)) }
+  for (const [x, z] of PONDS) list.push({ ...box(x, z, 6.4, 7.8), low: true }); list.push(box(D.yantra.x, D.yantra.z, 3.4, 3.4, D.yantra.ry), box(D.krishna.x, D.krishna.z, 6.6, 6.6, D.krishna.ry), box(D.badrinath.x, D.badrinath.z, 2.4, 2.4, D.badrinath.ry), box(SMALL.x, SMALL.z, 2.4, 2.4, SMALL.ry))
+  for (const q of [-1, 1]) { const c = Math.cos(WESTGATE.ry), n = Math.sin(WESTGATE.ry), u = (q * (GATE.r + GATE.side)) / 2; list.push(box(WESTGATE.x + u * c, WESTGATE.z - u * n, (GATE.side - GATE.r) / 2, GATE.d, WESTGATE.ry)) }
   return list
 }
 
@@ -96,5 +98,5 @@ export class Ground {
     return this.near(x, z).some((w) => { if (w.low || (w.y0 !== undefined ? y < w.y0 || (w.y1 !== undefined && y > w.y1) : y > 9.5)) return false; const a = x - w.x, c = z - w.z; if ("r" in w) return a * a + c * c < (w.r + r) ** 2; const k = Math.cos(w.ry), n = Math.sin(w.ry); return Math.abs(a * k - c * n) < w.w + r && Math.abs(a * n + c * k) < w.d + r })
   }
   /** the town ends where the light houses begin to look like what they are */
-  inside(x: number, z: number) { return out(x, z) < 76 }
+  inside(x: number, z: number) { return out(x, z) < 76 || entrance(x, z) }
 }

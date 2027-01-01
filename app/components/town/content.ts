@@ -161,8 +161,10 @@ export const SIGNS = [
   { id: "silver", title: "Silver Jewellery", nepali: "चाँदीका गहना", look: "black" }, { id: "bowls", title: "Singing Bowls", nepali: "सिङ्गिङ बाउल", look: "wood" }, { id: "clay", title: "Pottery", nepali: "माटाका भाँडा", look: "white" }, { id: "paper", title: "Nepali Paper", nepali: "नेपाली कागज", look: "white" },
   { id: "haku", title: "Haku Patasi", nepali: "हाकु पटासी", look: "red" }, { id: "spice", title: "Spices & Tea", nepali: "मसला र चिया", look: "green" }, { id: "khaja", title: "Newari Khaja", nepali: "नेवारी खाजा घर", look: "green" }, { id: "beads", title: "Beads & Malas", nepali: "माला र पोते", look: "blue" },
   { id: "namaste", title: "NAMASTE Restaurant", nepali: "नमस्ते रेस्टुरेन्ट, टौमढी", look: "blue" }, { id: "rooftop", title: "Rooftop Restaurant", nepali: "छत रेस्टुरेन्ट", look: "red" }, { id: "guest", title: "Guest House", nepali: "पाहुना घर", look: "green" }, { id: "art", title: "Art Gallery", nepali: "कला दीर्घा", look: "white" },
-  { id: "coffee", title: "Fresh Coffee", nepali: "ताजा कफी", look: "black" }, { id: "puppets", title: "Puppets & Gifts", nepali: "कठपुतली र उपहार", look: "blue" }, { id: "brass", title: "Brass & Copper", nepali: "तामा र पित्तल", look: "wood" }, { id: "open", title: "Open", nepali: "खुला छ", look: "red" },
+  { id: "coffee", title: "Fresh Coffee", nepali: "ताजा कफी", look: "black" }, { id: "puppets", title: "Puppets & Gifts", nepali: "कठपुतली र उपहार", look: "blue" }, { id: "brass", title: "Brass & Copper", nepali: "तामा र पित्तल", look: "wood" }, { id: "open", title: "Open", nepali: "खुला छ", look: "red" }, { id: "welcome", title: "Welcome to Bhaktapur", nepali: "भक्तपुरमा स्वागत छ", look: "blue" }, { id: "exchange", title: "Money Exchange", nepali: "विदेशी मुद्रा सटही", look: "white" },
 ] as const
+/** the coffee house beside Taha Falcha has its name in steel letters made of bars: only C, O, E and F exist (tadhi.ts) */
+export const LETTERS = "COFFEE"
 export type SignId = (typeof SIGNS)[number]["id"]
 
 export const CREDITS: { title: string; lines: [string, string?][] }[] = [

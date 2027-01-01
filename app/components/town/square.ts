@@ -7,6 +7,8 @@ import { buildWorkshop } from "./workshop"
 import { buildChaitya } from "./chaitya"
 import { buildDurbar } from "./durbar"
 import { GROVE, yalachhen } from "./yalachhen"
+import { STALLS, tadhi } from "./tadhi"
+import { ENTRY_STALLS, ENTRY_TREES, khauma } from "./khauma"
 import { keepers } from "./fronts"
 import { goldenGate } from "./gate"
 import { buildCity, TILES } from "./city"
@@ -33,8 +35,8 @@ function roomySides(x: number, z: number, w: number, d: number, ry: number) {
 /** houses in the front row, this close to the visitor's walk, are built in full, the others with light parts */
 const near = (away: number) => away <= 22
 
-/** the halls of the old palace round their courts, and the brick terraces of the school north of Taumadhi, which are washed cream */
-const hall = (x: number, z: number) => x > -178 && x < -122 && z < -76 && z > -122, school = (x: number, z: number) => x > -46 && x < -23 && z > -79 && z < -60
+/** the halls of the old palace round their courts */
+const hall = (x: number, z: number) => x > -178 && x < -122 && z < -76 && z > -122
 
 /** the middle of Taumadhi: worn slabs of grey and tan stone in rough courses, no two alike, dark earth in the joints */
 function flagstones(b: Batch) {
@@ -102,11 +104,11 @@ export function buildSquare(scene: THREE.Object3D, A: Assets, tier: number, font
     const f: Far = { win: make((q) => farWindow(q)), bay: make((q) => farBay(q)), door: make((q) => farDoor(q)), cloth: make((q) => farCloth(q)) }; for (const k of [f.win, f.cloth]) k.parts.forEach((p) => (p.cast = false)) // too flat to throw a shadow worth drawing
     // roofs differ in age and kind: many of tile, a good part flat, some of tin
     reseed(909); PLOTS.forEach(([x, z, w, d, ry, away, sides], i) => { if (near(away)) return
-      const k = pickOne(TILES), q = rnd(0.88, 1.12), court = hall(x, z), cream = school(x, z), brick: Mat = court ? "oldbrick" : cream || rnd() > 0.66 ? "plaster" : rnd() > 0.88 ? "brick" : "oldbrick", wash = cream ? ([1.5, 1.32, 0.95] as const) : pickOne([[1.2, 0.9, 0.55], [1.1, 0.62, 0.46], [1.15, 1.1, 1.0], [0.9, 1.0, 1.02]] as const), sort = court ? 1 : rnd(), flat = !cream && d > 5 && w > 5 && sort < 0.42, tin = !cream && !flat && sort < 0.52, close = away < 50
-      const tint: V3 = brick === "plaster" ? [wash[0] * q, wash[1] * q, wash[2] * q] : [rnd(0.8, 1.15), rnd(0.75, 1.02), rnd(0.72, 1)], floors = court || cream || d < 4.2 || w < 3.6 ? 2 : rnd() > 0.45 && w > 4.6 ? 4 : 3
-      far.push(x, -0.2, z, ry + (court || cream ? 0 : rnd(-0.02, 0.02))); const y = house(far, s, o, { w, d, floors, lod: f, sides, terrace: flat, bare: tin, brick, tint, roof: court ? [1.08 * q, 0.84 * q, 0.7 * q] : [k[0] * q, k[1] * q, k[2] * q] }); if (tin) { far.tint = tint; tinRoof(far, w, d, y, i + 1); far.tint = [1, 1, 1] } else if (!court && !cream) dressRoof(far, roofs, w, d, y, { kind: flat ? "terrace" : "tiled", seed: i + 1, near: close }); far.pop() })
+      const k = pickOne(TILES), q = rnd(0.88, 1.12), court = hall(x, z), brick: Mat = court ? "oldbrick" : rnd() > 0.66 ? "plaster" : rnd() > 0.88 ? "brick" : "oldbrick", wash = pickOne([[1.2, 0.9, 0.55], [1.1, 0.62, 0.46], [1.15, 1.1, 1.0], [0.9, 1.0, 1.02]] as const), sort = court ? 1 : rnd(), flat = d > 5 && w > 5 && sort < 0.42, tin = !flat && sort < 0.52, close = away < 50
+      const tint: V3 = brick === "plaster" ? [wash[0] * q, wash[1] * q, wash[2] * q] : [rnd(0.8, 1.15), rnd(0.75, 1.02), rnd(0.72, 1)], floors = court || d < 4.2 || w < 3.6 ? 2 : rnd() > 0.45 && w > 4.6 ? 4 : 3
+      far.push(x, -0.2, z, ry + (court ? 0 : rnd(-0.02, 0.02))); const y = house(far, s, o, { w, d, floors, lod: f, sides, terrace: flat, bare: tin, brick, tint, roof: court ? [1.08 * q, 0.84 * q, 0.7 * q] : [k[0] * q, k[1] * q, k[2] * q] }); if (tin) { far.tint = tint; tinRoof(far, w, d, y, i + 1); far.tint = [1, 1, 1] } else if (!court) dressRoof(far, roofs, w, d, y, { kind: flat ? "terrace" : "tiled", seed: i + 1, near: close }); far.pop() })
     far.tint = [1, 1, 1]; farParts = Object.values(f).flatMap((k) => k.buildIn(scene, 90)); buildCity(far, roofs) }
-  reseed(31); buildDurbar(b, far, s, o, extra); yalachhen(b, s, o, roofs); const lots: Lot[] = [...OPEN, ...YARDS].filter(([x, z]) => out(x, z) < 84 && !(x > -112 && x < -44 && z < -58 && z > -128) && (x < -62 || x > 40 || z < -62 || z > 58) /* no trees round Taumadhi, nor on the open ground of Durbar Square: none stand there */).map(([x, z]) => ({ x, z, dice: rnd() })); lots.push(...GROVE.map(([x, z, dice, size]) => ({ x, z, dice, size })))
+  reseed(31); buildDurbar(b, far, s, o, extra); yalachhen(b, s, o, roofs); tadhi(b, s, o, roofs, torana, extra.tiny); khauma(b, s, o, roofs, extra.lion, extra.old); fronts.push(...STALLS.map((f) => ({ ...f, away: 3 })), ...ENTRY_STALLS.map((f) => ({ ...f, away: 4 }))); const lots: Lot[] = [...OPEN, ...YARDS].filter(([x, z]) => out(x, z) < 84 && !(x > -112 && x < -44 && z < -58 && z > -128) && (x < -62 || x > 40 || z < -62 || z > 58) /* no trees round Taumadhi, nor on the open ground of Durbar Square: none stand there */).map(([x, z]) => ({ x, z, dice: rnd() })); lots.push(...[...GROVE, ...ENTRY_TREES].map(([x, z, dice, size]) => ({ x, z, dice, size })))
   GOODS.length = 0; for (const f of fronts) if (f.wall) GOODS.push({ x: f.x + Math.sin(f.ry) * 0.4, z: f.z + Math.cos(f.ry) * 0.4, w: f.w / 2, d: 0.4, ry: f.ry })
   buildStreet(scene, M, b, fronts.sort((p, q) => p.away - q.away), tier)
 
